@@ -3,7 +3,37 @@ import {
   ADMIN_COOKIE,
   getAdminSession,
   signPayload,
+  verifyPasswordHash,
 } from "@/lib/auth";
+import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
+
+export async function verifyAdminCredentials(
+  username: string,
+  password: string
+): Promise<boolean> {
+  const expectedUser = process.env.ADMIN_USERNAME || "admin";
+  if (username !== expectedUser) return false;
+
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = getSupabaseAdmin();
+      const { data } = await supabase
+        .from("admin_settings")
+        .select("value")
+        .eq("key", "admin_password")
+        .maybeSingle();
+
+      if (data?.value) {
+        return verifyPasswordHash(password, data.value);
+      }
+    } catch {
+      // Fall back to environment password if table doesn't exist yet
+    }
+  }
+
+  const expectedPass = process.env.ADMIN_PASSWORD || "election2026";
+  return password === expectedPass;
+}
 
 export async function GET() {
   const session = await getAdminSession();
@@ -22,10 +52,8 @@ export async function POST(req: NextRequest) {
     const username = String(body.username || "").trim();
     const password = String(body.password || "");
 
-    const expectedUser = process.env.ADMIN_USERNAME || "admin";
-    const expectedPass = process.env.ADMIN_PASSWORD || "election2026";
-
-    if (username !== expectedUser || password !== expectedPass) {
+    const valid = await verifyAdminCredentials(username, password);
+    if (!valid) {
       return NextResponse.json(
         { error: "Invalid admin username or password." },
         { status: 401 }

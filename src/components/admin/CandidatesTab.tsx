@@ -312,6 +312,9 @@ export default function CandidatesTab({
                         </label>
 
                         <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] font-medium text-[#6B7280] mr-1">
+                            Card Color:
+                          </span>
                           <button
                             type="button"
                             onClick={() =>
@@ -325,7 +328,7 @@ export default function CandidatesTab({
                                 : "bg-white border border-[#ECEEF2] text-[#6B7280]"
                             }`}
                           >
-                            Charcoal
+                            Black
                           </button>
                           <button
                             type="button"
@@ -340,7 +343,7 @@ export default function CandidatesTab({
                                 : "bg-white border border-[#ECEEF2] text-[#6B7280]"
                             }`}
                           >
-                            Coral
+                            Orange
                           </button>
                         </div>
                       </div>

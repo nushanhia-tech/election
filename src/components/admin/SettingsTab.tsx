@@ -1,7 +1,15 @@
 "use client";
 
 import React, { useState } from "react";
-import { AlertTriangle, Trash2, X, ShieldAlert, CheckCircle2 } from "lucide-react";
+import {
+  AlertTriangle,
+  Trash2,
+  X,
+  ShieldAlert,
+  CheckCircle2,
+  KeyRound,
+  Lock,
+} from "lucide-react";
 
 interface SettingsTabProps {
   onWiped: () => void;
@@ -10,6 +18,15 @@ interface SettingsTabProps {
 const CONFIRM_PHRASE = "DELETE ALL DATA";
 
 export default function SettingsTab({ onWiped }: SettingsTabProps) {
+  // Change Admin Password state
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [savingPwd, setSavingPwd] = useState(false);
+  const [pwdError, setPwdError] = useState("");
+  const [pwdSuccess, setPwdSuccess] = useState("");
+
+  // Danger Zone Wipe state
   const [modalOpen, setModalOpen] = useState(false);
   const [typedPhrase, setTypedPhrase] = useState("");
   const [wiping, setWiping] = useState(false);
@@ -18,6 +35,47 @@ export default function SettingsTab({ onWiped }: SettingsTabProps) {
 
   // Exact case-sensitive match required with zero spelling mistakes
   const isExactMatch = typedPhrase === CONFIRM_PHRASE;
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwdError("");
+    setPwdSuccess("");
+
+    if (newPassword.length < 6) {
+      setPwdError("New password must be at least 6 characters long.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwdError("New password and confirm password do not match.");
+      return;
+    }
+
+    setSavingPwd(true);
+    try {
+      const res = await fetch("/api/admin/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPassword,
+          newPassword,
+          confirmPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPwdError(data.error || "Failed to update password.");
+      } else {
+        setPwdSuccess("Admin password updated successfully!");
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+      }
+    } catch {
+      setPwdError("Network error while updating password.");
+    } finally {
+      setSavingPwd(false);
+    }
+  };
 
   const handleWipe = async () => {
     if (!isExactMatch) return;
@@ -49,6 +107,94 @@ export default function SettingsTab({ onWiped }: SettingsTabProps) {
 
   return (
     <div className="space-y-6 max-w-3xl">
+      {/* Change Admin Password Bento Card */}
+      <div className="bento-card p-6 sm:p-8">
+        <div className="flex items-start gap-4 mb-6">
+          <div className="w-12 h-12 rounded-2xl bg-[#F5F6F8] text-[#1A1A1A] flex items-center justify-center shrink-0">
+            <KeyRound className="w-6 h-6 text-[#F44E2E]" />
+          </div>
+          <div>
+            <h2 className="text-lg font-bold text-[#1A1A1A]">
+              Change Admin Password
+            </h2>
+            <p className="text-xs text-[#6B7280] mt-1">
+              Update the Election Admin login password stored securely in your
+              database.
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={handleChangePassword} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-[#4B5563] mb-1.5">
+              Current Password
+            </label>
+            <div className="relative">
+              <input
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Enter current admin password"
+                required
+                className="w-full px-4 py-3 rounded-2xl bg-[#F5F6F8] border border-[#ECEEF2] text-sm font-medium text-[#1A1A1A] focus:outline-none focus:border-[#FF724C] focus:bg-white transition pr-10"
+              />
+              <Lock className="w-4 h-4 text-[#9CA3AF] absolute right-3.5 top-1/2 -translate-y-1/2" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-[#4B5563] mb-1.5">
+                New Password
+              </label>
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Minimum 6 characters"
+                required
+                className="w-full px-4 py-3 rounded-2xl bg-[#F5F6F8] border border-[#ECEEF2] text-sm font-medium text-[#1A1A1A] focus:outline-none focus:border-[#FF724C] focus:bg-white transition"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#4B5563] mb-1.5">
+                Confirm New Password
+              </label>
+              <input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter new password"
+                required
+                className="w-full px-4 py-3 rounded-2xl bg-[#F5F6F8] border border-[#ECEEF2] text-sm font-medium text-[#1A1A1A] focus:outline-none focus:border-[#FF724C] focus:bg-white transition"
+              />
+            </div>
+          </div>
+
+          {pwdError && (
+            <div className="p-3.5 rounded-2xl bg-red-50 border border-red-100 text-xs font-semibold text-red-600">
+              {pwdError}
+            </div>
+          )}
+
+          {pwdSuccess && (
+            <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4" />
+              {pwdSuccess}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={savingPwd}
+            className="px-6 py-3 rounded-full bg-[#1A1A1A] text-white text-xs font-semibold hover:bg-[#2E2E2E] transition disabled:opacity-60 cursor-pointer"
+          >
+            {savingPwd ? "Updating..." : "Update Admin Password"}
+          </button>
+        </form>
+      </div>
+
       {success && (
         <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4" />

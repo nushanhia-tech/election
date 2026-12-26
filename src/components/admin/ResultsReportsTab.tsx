@@ -32,8 +32,8 @@ export default function ResultsReportsTab({
               : "Official Election Reports"}
           </h2>
           <p className="text-xs text-[#6B7280] mt-0.5">
-            Point-wise vote counts, Coral-Orange &amp; Charcoal visual charts,
-            and class-wise candidate breakdown.
+            Point-wise vote counts, visual vote charts, and class-wise candidate
+            breakdown.
           </p>
         </div>
         <button

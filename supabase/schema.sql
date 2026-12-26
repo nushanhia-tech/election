@@ -45,7 +45,15 @@ create table if not exists public.votes (
 
 create index if not exists idx_votes_student_class on public.votes (student_class);
 
+-- 4. Admin Settings Table (stores custom admin password hash)
+create table if not exists public.admin_settings (
+  key text primary key,
+  value text not null,
+  updated_at timestamptz not null default now()
+);
+
 -- Enable Row Level Security (API routes use SUPABASE_SERVICE_ROLE_KEY on the server)
 alter table public.candidates enable row level security;
 alter table public.students enable row level security;
 alter table public.votes enable row level security;
+alter table public.admin_settings enable row level security;
