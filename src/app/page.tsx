@@ -583,11 +583,13 @@ export default function StudentVotingPortal() {
         )}
       </main>
 
-      <VoterScannerModal
-        open={scannerOpen}
-        onClose={() => setScannerOpen(false)}
-        onScanned={handleScannedVoterId}
-      />
+      {scannerOpen && (
+        <VoterScannerModal
+          open={scannerOpen}
+          onClose={() => setScannerOpen(false)}
+          onScanned={handleScannedVoterId}
+        />
+      )}
     </div>
   );
 }
