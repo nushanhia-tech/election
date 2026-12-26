@@ -201,3 +201,44 @@ export async function PATCH(req: NextRequest) {
     );
   }
 }
+
+export async function PUT() {
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json(
+      { error: "Supabase is not configured." },
+      { status: 503 }
+    );
+  }
+
+  try {
+    const supabase = getSupabaseAdmin();
+    const { data: students, error } = await supabase
+      .from("students")
+      .select("id");
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    const list = students || [];
+    await Promise.all(
+      list.map((s) =>
+        supabase
+          .from("students")
+          .update({ login_password: generateStudentPassword() })
+          .eq("id", s.id)
+      )
+    );
+
+    return NextResponse.json({ updated: list.length });
+  } catch {
+    return NextResponse.json(
+      { error: "Failed to regenerate 4-character passwords." },
+      { status: 400 }
+    );
+  }
+}

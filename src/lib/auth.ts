@@ -90,13 +90,13 @@ export function verifyPasswordHash(password: string, stored: string): boolean {
 }
 
 /**
- * Generates an 8-character readable alphanumeric password without ambiguous characters (0, O, 1, I, L).
+ * Generates a 4-character readable alphanumeric password without ambiguous characters (0, O, 1, I, L).
  */
 export function generateStudentPassword(): string {
   const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-  const bytes = crypto.randomBytes(8);
+  const bytes = crypto.randomBytes(4);
   let result = "";
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 4; i++) {
     result += chars[bytes[i] % chars.length];
   }
   return result;

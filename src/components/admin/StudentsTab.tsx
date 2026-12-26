@@ -11,6 +11,7 @@ import {
   Plus,
   FileDown,
   RotateCcw,
+  KeyRound,
 } from "lucide-react";
 import { Student } from "@/lib/types";
 import { generateVoterListPdf } from "@/lib/pdf-generator";
@@ -31,6 +32,7 @@ export default function StudentsTab({
   const [error, setError] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [resettingId, setResettingId] = useState<string | null>(null);
+  const [regeneratingPwds, setRegeneratingPwds] = useState(false);
 
   // Single student quick add
   const [admNo, setAdmNo] = useState("");
@@ -196,6 +198,28 @@ export default function StudentsTab({
     setTimeout(() => setCopiedId(null), 1500);
   };
 
+  const handleRegeneratePasswords = async () => {
+    setRegeneratingPwds(true);
+    setFeedback("");
+    setError("");
+    try {
+      const res = await fetch("/api/admin/students", { method: "PUT" });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to regenerate passwords.");
+      } else {
+        setFeedback(
+          `Generated new 4-character login passwords for all ${data.updated} students.`
+        );
+        onRefresh();
+      }
+    } catch {
+      setError("Network error while regenerating passwords.");
+    } finally {
+      setRegeneratingPwds(false);
+    }
+  };
+
   const handleResetToNotVoted = async (student: Student) => {
     setResettingId(student.id);
     setFeedback("");
@@ -266,6 +290,20 @@ export default function StudentsTab({
                 }}
               />
             </label>
+
+            {students.length > 0 && (
+              <button
+                type="button"
+                disabled={regeneratingPwds}
+                onClick={handleRegeneratePasswords}
+                className="px-5 py-3 rounded-full bg-[#F2F3F5] hover:bg-[#E5E7EB] text-[#1A1A1A] text-xs font-semibold flex items-center gap-2 transition disabled:opacity-50 cursor-pointer"
+              >
+                <KeyRound className="w-4 h-4 text-[#F44E2E]" />
+                {regeneratingPwds
+                  ? "Updating..."
+                  : "Switch All to 4-Char Passwords"}
+              </button>
+            )}
           </div>
 
           {/* Quick Single Add */}
