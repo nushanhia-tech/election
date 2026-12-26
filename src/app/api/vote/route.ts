@@ -36,31 +36,10 @@ export async function POST(req: NextRequest) {
 
     const supabase = getSupabaseAdmin();
 
-    // Verify student hasn't already voted
-    const { data: student, error: studentErr } = await supabase
-      .from("students")
-      .select("id, class_name, has_voted")
-      .eq("id", session.studentId)
-      .single();
-
-    if (studentErr || !student) {
-      return NextResponse.json(
-        { error: "Student record not found." },
-        { status: 404 }
-      );
-    }
-
-    if (student.has_voted) {
-      return NextResponse.json(
-        { error: "Vote already recorded for this student." },
-        { status: 403 }
-      );
-    }
-
-    // Insert vote (unique student_id constraint prevents race-condition double vote)
+    // Insert vote directly; unique student_id constraint blocks duplicate votes atomically
     const { error: voteErr } = await supabase.from("votes").insert({
-      student_id: student.id,
-      student_class: student.class_name,
+      student_id: session.studentId,
+      student_class: session.className,
       president_candidate_id: presidentCandidateId,
       secretary_candidate_id: secretaryCandidateId,
       treasurer_candidate_id: treasurerCandidateId,
@@ -68,7 +47,7 @@ export async function POST(req: NextRequest) {
 
     if (voteErr) {
       return NextResponse.json(
-        { error: "Failed to record vote. Duplicate vote blocked." },
+        { error: "Vote already recorded or duplicate vote blocked." },
         { status: 409 }
       );
     }
@@ -80,7 +59,7 @@ export async function POST(req: NextRequest) {
         has_voted: true,
         voted_at: new Date().toISOString(),
       })
-      .eq("id", student.id);
+      .eq("id", session.studentId);
 
     const res = NextResponse.json({ success: true });
     res.cookies.delete(STUDENT_COOKIE);

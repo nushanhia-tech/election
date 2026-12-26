@@ -15,7 +15,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { Candidate, POSITIONS } from "@/lib/types";
-import { playNextBeep, playSubmitBeep } from "@/lib/evm-audio";
+import { playNextBeep, playSubmitBeep, warmUpAudio } from "@/lib/evm-audio";
 
 interface LoggedStudent {
   id: string;
@@ -74,6 +74,7 @@ export default function StudentVotingPortal() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    warmUpAudio();
     setLoginError("");
     setLoggingIn(true);
     try {
@@ -105,10 +106,10 @@ export default function StudentVotingPortal() {
 
   const handleNextStep = () => {
     if (!selectedCandidateId) return;
-    playNextBeep();
     if (stepIndex < POSITIONS.length - 1) {
       setStepIndex((prev) => prev + 1);
     }
+    requestAnimationFrame(() => playNextBeep());
   };
 
   const handleSubmitVote = async () => {
@@ -335,12 +336,13 @@ export default function StudentVotingPortal() {
                     <button
                       key={cand.id}
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        warmUpAudio();
                         setSelections((prev) => ({
                           ...prev,
                           [currentPosition]: cand.id,
-                        }))
-                      }
+                        }));
+                      }}
                       className={`text-left rounded-[24px] p-6 transition-all duration-200 cursor-pointer relative overflow-hidden border-2 ${
                         isSelected
                           ? "bg-white border-[#F44E2E] shadow-lg shadow-[#F44E2E]/15 scale-[1.01]"

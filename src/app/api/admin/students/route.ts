@@ -148,3 +148,56 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export async function PATCH(req: NextRequest) {
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json(
+      { error: "Supabase is not configured." },
+      { status: 503 }
+    );
+  }
+
+  try {
+    const body = await req.json();
+    const studentId = String(body.studentId || "").trim();
+    if (!studentId) {
+      return NextResponse.json(
+        { error: "Student ID is required." },
+        { status: 400 }
+      );
+    }
+
+    const supabase = getSupabaseAdmin();
+
+    // Remove the student's existing vote record so counts stay accurate
+    const { error: voteDelErr } = await supabase
+      .from("votes")
+      .delete()
+      .eq("student_id", studentId);
+
+    if (voteDelErr) {
+      return NextResponse.json({ error: voteDelErr.message }, { status: 500 });
+    }
+
+    // Reset student status to Not Voted
+    const { error: updErr } = await supabase
+      .from("students")
+      .update({ has_voted: false, voted_at: null })
+      .eq("id", studentId);
+
+    if (updErr) {
+      return NextResponse.json({ error: updErr.message }, { status: 500 });
+    }
+
+    return NextResponse.json({ reset: true });
+  } catch {
+    return NextResponse.json(
+      { error: "Failed to reset student voting status." },
+      { status: 400 }
+    );
+  }
+}

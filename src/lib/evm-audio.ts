@@ -19,6 +19,14 @@ function getAudioContext(): AudioContext | null {
 }
 
 /**
+ * Pre-warms the Web Audio API context on early user interaction so EVM beeps
+ * fire with zero delay when clicking Next or Submit Vote.
+ */
+export function warmUpAudio(): void {
+  getAudioContext();
+}
+
+/**
  * Plays a loud, crisp EVM-style "Beep" tone when moving to the next ballot step.
  */
 export function playNextBeep(): void {
@@ -37,9 +45,9 @@ export function playNextBeep(): void {
   oscHarmonic.frequency.setValueAtTime(1480, now);
 
   gain.gain.setValueAtTime(0.001, now);
-  gain.gain.exponentialRampToValueAtTime(0.75, now + 0.015);
-  gain.gain.setValueAtTime(0.75, now + 0.2);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+  gain.gain.exponentialRampToValueAtTime(0.75, now + 0.012);
+  gain.gain.setValueAtTime(0.75, now + 0.18);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
 
   osc.connect(gain);
   oscHarmonic.connect(gain);
@@ -47,8 +55,8 @@ export function playNextBeep(): void {
 
   osc.start(now);
   oscHarmonic.start(now);
-  osc.stop(now + 0.25);
-  oscHarmonic.stop(now + 0.25);
+  osc.stop(now + 0.23);
+  oscHarmonic.stop(now + 0.23);
 }
 
 /**
@@ -76,8 +84,8 @@ export function playSubmitBeep(): void {
     sub.frequency.setValueAtTime(freq * 1.25, now + startOffset);
 
     gain.gain.setValueAtTime(0.001, now + startOffset);
-    gain.gain.exponentialRampToValueAtTime(0.85, now + startOffset + 0.015);
-    gain.gain.setValueAtTime(0.85, now + startOffset + duration - 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.85, now + startOffset + 0.012);
+    gain.gain.setValueAtTime(0.85, now + startOffset + duration - 0.025);
     gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
 
     osc.connect(gain);
@@ -90,7 +98,6 @@ export function playSubmitBeep(): void {
     sub.stop(now + startOffset + duration + 0.01);
   };
 
-  // Distinct two-pulse confirmation tone: short high beep + long authoritative EVM beep
-  scheduleTone(0, 0.16, 1760);
-  scheduleTone(0.22, 0.42, 2093);
+  scheduleTone(0, 0.15, 1760);
+  scheduleTone(0.2, 0.38, 2093);
 }

@@ -10,6 +10,7 @@ import {
   Check,
   Plus,
   FileDown,
+  RotateCcw,
 } from "lucide-react";
 import { Student } from "@/lib/types";
 import { generateVoterListPdf } from "@/lib/pdf-generator";
@@ -29,6 +30,7 @@ export default function StudentsTab({
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [resettingId, setResettingId] = useState<string | null>(null);
 
   // Single student quick add
   const [admNo, setAdmNo] = useState("");
@@ -192,6 +194,32 @@ export default function StudentsTab({
     navigator.clipboard.writeText(pwd);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 1500);
+  };
+
+  const handleResetToNotVoted = async (student: Student) => {
+    setResettingId(student.id);
+    setFeedback("");
+    setError("");
+    try {
+      const res = await fetch("/api/admin/students", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentId: student.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to reset student status.");
+      } else {
+        setFeedback(
+          `${student.name} (${student.admission_number}) has been reset to Not Voted.`
+        );
+        onRefresh();
+      }
+    } catch {
+      setError("Network error while resetting student status.");
+    } finally {
+      setResettingId(null);
+    }
   };
 
   return (
@@ -387,13 +415,14 @@ export default function StudentsTab({
                 <th className="py-3 px-3">Class</th>
                 <th className="py-3 px-3">Login Password</th>
                 <th className="py-3 px-3">Status</th>
+                <th className="py-3 px-3 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F3F5] text-xs">
               {filtered.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={5}
+                    colSpan={6}
                     className="py-10 text-center text-[#9CA3AF] font-medium"
                   >
                     No students found. Upload a CSV/Excel file above to get
@@ -443,6 +472,23 @@ export default function StudentsTab({
                           <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
                           Not Voted
                         </span>
+                      )}
+                    </td>
+                    <td className="py-3.5 px-3 text-right">
+                      {s.has_voted ? (
+                        <button
+                          type="button"
+                          disabled={resettingId === s.id}
+                          onClick={() => handleResetToNotVoted(s)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F2F3F5] hover:bg-[#1A1A1A] hover:text-white text-[#1A1A1A] text-[11px] font-semibold transition disabled:opacity-50 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          {resettingId === s.id
+                            ? "Resetting..."
+                            : "Set Not Voted"}
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-[#9CA3AF]">—</span>
                       )}
                     </td>
                   </tr>
