@@ -149,7 +149,7 @@ export async function generateVoterIdCardsPdf(
   const cardH = (297 - marginY * 2 - rowGap * 4) / 5; // 52.2mm
   const cardsPerPage = 10;
 
-  // Pre-generate QR/Barcode data URLs for all students
+  // Pre-generate QR/Barcode data URLs for all students (low error correction = simpler, easier-to-scan blocks)
   const origin =
     typeof window !== "undefined" ? window.location.origin : "";
   const qrDataUrls = await Promise.all(
@@ -158,8 +158,9 @@ export async function generateVoterIdCardsPdf(
         ? `${origin}/?a=${encodeURIComponent(s.admission_number)}&p=${encodeURIComponent(s.login_password)}`
         : `NV:${s.admission_number}:${s.login_password}`;
       return QRCode.toDataURL(payload, {
-        width: 140,
+        width: 180,
         margin: 1,
+        errorCorrectionLevel: "L",
         color: { dark: "#1A1A1A", light: "#FFFFFF" },
       }).catch(() => "");
     })
@@ -307,16 +308,16 @@ export async function generateVoterIdCardsPdf(
     // Scannable QR / Barcode on right
     const qrUrl = qrDataUrls[index];
     if (qrUrl) {
-      const qrX = x + cardW - 19.5;
-      const qrY = y + 18.5;
+      const qrX = x + cardW - 21;
+      const qrY = y + 17;
       doc.setFillColor(255, 255, 255);
       doc.setDrawColor(225, 228, 234);
-      doc.roundedRect(qrX - 0.8, qrY - 0.8, 17.6, 17.6, 1.5, 1.5, "FD");
-      doc.addImage(qrUrl, "PNG", qrX, qrY, 16, 16);
+      doc.roundedRect(qrX - 0.8, qrY - 0.8, 19.6, 19.6, 1.5, 1.5, "FD");
+      doc.addImage(qrUrl, "PNG", qrX, qrY, 18, 18);
       doc.setTextColor(120, 125, 135);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(4.5);
-      doc.text("SCAN TO VOTE", qrX + 8, qrY + 19, { align: "center" });
+      doc.text("SCAN TO VOTE", qrX + 9, qrY + 21, { align: "center" });
     }
 
     // Bottom footer strip
