@@ -25,7 +25,8 @@ function cleanPdfText(val: string): string {
  */
 export function generateVoterListPdf(
   students: Student[],
-  scopeLabel: string
+  scopeLabel: string,
+  branding?: PdfBranding
 ): void {
   const doc = new jsPDF({
     orientation: "portrait",
@@ -37,15 +38,37 @@ export function generateVoterListPdf(
   doc.setFillColor(26, 26, 26);
   doc.roundedRect(14, 12, 182, 22, 4, 4, "F");
 
-  doc.setFillColor(244, 78, 46);
-  doc.roundedRect(18, 16, 14, 14, 3, 3, "F");
+  if (branding?.collegeLogo && branding.collegeLogo.startsWith("data:image/")) {
+    try {
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(18, 16, 14, 14, 3, 3, "F");
+      doc.addImage(branding.collegeLogo, "PNG", 18.6, 16.6, 12.8, 12.8);
+    } catch {
+      doc.setFillColor(244, 78, 46);
+      doc.roundedRect(18, 16, 14, 14, 3, 3, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(12);
+      doc.text("EV", 22, 25);
+    }
+  } else {
+    doc.setFillColor(244, 78, 46);
+    doc.roundedRect(18, 16, 14, 14, 3, 3, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.text("EV", 22, 25);
+  }
+
+  const titlePrefix =
+    branding?.collegeName && branding.collegeName !== "Electra"
+      ? cleanPdfText(branding.collegeName).toUpperCase()
+      : "COLLEGE ELECTION";
+
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-  doc.text("EV", 22, 25);
-
-  doc.setFontSize(14);
-  doc.text("COLLEGE ELECTION — VOTER CREDENTIALS LIST", 37, 21);
+  doc.setFontSize(13);
+  doc.text(`${titlePrefix} — VOTER CREDENTIALS LIST`, 37, 21);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
   doc.setTextColor(210, 213, 220);
@@ -348,7 +371,8 @@ export async function generateVoterIdCardsPdf(
  */
 export function generateElectionReportPdf(
   overview: ElectionOverview,
-  candidates: Candidate[]
+  candidates: Candidate[],
+  branding?: PdfBranding
 ): void {
   const doc = new jsPDF({
     orientation: "portrait",
@@ -359,14 +383,35 @@ export function generateElectionReportPdf(
   // Header
   doc.setFillColor(26, 26, 26);
   doc.roundedRect(14, 12, 182, 24, 4, 4, "F");
-  doc.setFillColor(244, 78, 46);
-  doc.roundedRect(18, 17, 14, 14, 3, 3, "F");
+  if (branding?.collegeLogo && branding.collegeLogo.startsWith("data:image/")) {
+    try {
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(18, 17, 14, 14, 3, 3, "F");
+      doc.addImage(branding.collegeLogo, "PNG", 18.6, 17.6, 12.8, 12.8);
+    } catch {
+      doc.setFillColor(244, 78, 46);
+      doc.roundedRect(18, 17, 14, 14, 3, 3, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.text("EV", 22, 26);
+    }
+  } else {
+    doc.setFillColor(244, 78, 46);
+    doc.roundedRect(18, 17, 14, 14, 3, 3, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text("EV", 22, 26);
+  }
+  const reportPrefix =
+    branding?.collegeName && branding.collegeName !== "Electra"
+      ? cleanPdfText(branding.collegeName).toUpperCase()
+      : "OFFICIAL COLLEGE";
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
-  doc.text("EV", 22, 26);
-  doc.setFontSize(14);
-  doc.text("OFFICIAL COLLEGE ELECTION REPORT", 37, 22);
+  doc.setFontSize(13.5);
+  doc.text(`${reportPrefix} ELECTION REPORT`, 37, 22);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
   doc.setTextColor(210, 213, 220);

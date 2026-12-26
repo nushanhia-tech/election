@@ -503,7 +503,9 @@ export default function StudentsTab({
               <button
                 type="button"
                 disabled={students.length === 0}
-                onClick={() => generateVoterListPdf(students, "All Students")}
+                onClick={() =>
+                  generateVoterListPdf(students, "All Students", branding)
+                }
                 className="py-2.5 px-4 rounded-full coral-gradient text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm hover:opacity-95 transition disabled:opacity-50 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
@@ -540,7 +542,11 @@ export default function StudentsTab({
                 type="button"
                 disabled={selectedClass === "ALL" || filtered.length === 0}
                 onClick={() =>
-                  generateVoterListPdf(filtered, `Class ${selectedClass}`)
+                  generateVoterListPdf(
+                    filtered,
+                    `Class ${selectedClass}`,
+                    branding
+                  )
                 }
                 className="px-3.5 py-2.5 rounded-full bg-[#F2F3F5] hover:bg-[#E5E7EB] text-[#1A1A1A] text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
               >

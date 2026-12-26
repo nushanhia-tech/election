@@ -387,6 +387,7 @@ export default function AdminPage() {
                 overview={overview}
                 candidates={candidates}
                 mode="results"
+                branding={branding}
               />
             )}
 
@@ -395,6 +396,7 @@ export default function AdminPage() {
                 overview={overview}
                 candidates={candidates}
                 mode="reports"
+                branding={branding}
               />
             )}
 

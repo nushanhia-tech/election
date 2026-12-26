@@ -3,18 +3,20 @@
 import React from "react";
 import { Download, Trophy, BarChart3, PieChart, User } from "lucide-react";
 import { Candidate, ElectionOverview } from "@/lib/types";
-import { generateElectionReportPdf } from "@/lib/pdf-generator";
+import { generateElectionReportPdf, PdfBranding } from "@/lib/pdf-generator";
 
 interface ResultsReportsTabProps {
   overview: ElectionOverview;
   candidates: Candidate[];
   mode: "results" | "reports";
+  branding?: PdfBranding;
 }
 
 export default function ResultsReportsTab({
   overview,
   candidates,
   mode,
+  branding,
 }: ResultsReportsTabProps) {
   const orderedCandidates = [...candidates].sort((a, b) => {
     const order = { President: 0, Secretary: 1, Treasurer: 2 };
@@ -38,7 +40,9 @@ export default function ResultsReportsTab({
         </div>
         <button
           type="button"
-          onClick={() => generateElectionReportPdf(overview, candidates)}
+          onClick={() =>
+            generateElectionReportPdf(overview, candidates, branding)
+          }
           className="px-6 py-3 rounded-full coral-gradient text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-md shadow-[#F44E2E]/20 hover:opacity-95 transition cursor-pointer"
         >
           <Download className="w-4 h-4" />
