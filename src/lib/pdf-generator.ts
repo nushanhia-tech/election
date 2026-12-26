@@ -91,7 +91,7 @@ export function generateVoterListPdf(
     startY: 40,
     head: [
       [
-        "#",
+        "Sl. No.",
         "Admission No.",
         "Student Name",
         "Class",
@@ -102,8 +102,9 @@ export function generateVoterListPdf(
     body: rows,
     theme: "grid",
     styles: {
-      fontSize: 9,
-      cellPadding: 3.5,
+      fontSize: 9.5,
+      cellPadding: 4,
+      minCellHeight: 12,
       textColor: [26, 26, 26],
       lineColor: [225, 228, 234],
       lineWidth: 0.25,
@@ -116,12 +117,12 @@ export function generateVoterListPdf(
       fontSize: 9,
     },
     columnStyles: {
-      0: { cellWidth: 10, halign: "center" },
-      1: { cellWidth: 30, fontStyle: "bold" },
-      2: { cellWidth: 48 },
-      3: { cellWidth: 26 },
-      4: { cellWidth: 30, font: "courier", fontStyle: "bold" },
-      5: { cellWidth: 38, minCellHeight: 10 },
+      0: { cellWidth: 15, halign: "center", fontStyle: "bold" },
+      1: { cellWidth: 28, fontStyle: "bold" },
+      2: { cellWidth: 47 },
+      3: { cellWidth: 24 },
+      4: { cellWidth: 26, font: "courier", fontStyle: "bold" },
+      5: { cellWidth: 42, minCellHeight: 12 },
     },
     alternateRowStyles: {
       fillColor: [248, 249, 251],
