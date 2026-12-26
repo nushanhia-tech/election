@@ -150,14 +150,19 @@ export async function generateVoterIdCardsPdf(
   const cardsPerPage = 10;
 
   // Pre-generate QR/Barcode data URLs for all students
+  const origin =
+    typeof window !== "undefined" ? window.location.origin : "";
   const qrDataUrls = await Promise.all(
-    students.map((s) =>
-      QRCode.toDataURL(`NV:${s.admission_number}:${s.login_password}`, {
+    students.map((s) => {
+      const payload = origin
+        ? `${origin}/?a=${encodeURIComponent(s.admission_number)}&p=${encodeURIComponent(s.login_password)}`
+        : `NV:${s.admission_number}:${s.login_password}`;
+      return QRCode.toDataURL(payload, {
         width: 140,
         margin: 1,
         color: { dark: "#1A1A1A", light: "#FFFFFF" },
-      }).catch(() => "")
-    )
+      }).catch(() => "");
+    })
   );
 
   students.forEach((student, index) => {

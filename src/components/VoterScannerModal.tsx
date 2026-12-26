@@ -10,6 +10,38 @@ interface VoterScannerModalProps {
   onScanned: (admissionNumber: string, loginPassword: string) => void;
 }
 
+function parseVoterQrPayload(
+  raw: string
+): { admissionNumber: string; loginPassword: string } | null {
+  const trimmed = raw.trim();
+
+  // Format 1: Full URL with ?a=<adm>&p=<pwd>
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("/?")) {
+    try {
+      const url = new URL(
+        trimmed.startsWith("/?") ? `https://dummy.local${trimmed}` : trimmed
+      );
+      const a = url.searchParams.get("a")?.trim() || "";
+      const p = url.searchParams.get("p")?.trim() || "";
+      if (a && p) return { admissionNumber: a, loginPassword: p };
+    } catch {
+      // ignore invalid URL
+    }
+  }
+
+  // Format 2: NV:<admission_number>:<login_password>
+  if (trimmed.startsWith("NV:")) {
+    const parts = trimmed.split(":");
+    if (parts.length >= 3) {
+      const a = parts[1].trim();
+      const p = parts[2].trim();
+      if (a && p) return { admissionNumber: a, loginPassword: p };
+    }
+  }
+
+  return null;
+}
+
 export default function VoterScannerModal({
   open,
   onClose,
@@ -24,12 +56,13 @@ export default function VoterScannerModal({
     handledRef.current = false;
 
     const elementId = "nusha-voter-qr-reader";
-    const html5QrCode = new Html5Qrcode(elementId);
-    scannerRef.current = html5QrCode;
 
     const startScanner = async () => {
       setCamError("");
       try {
+        const html5QrCode = new Html5Qrcode(elementId);
+        scannerRef.current = html5QrCode;
+
         await html5QrCode.start(
           { facingMode: "environment" },
           {
@@ -38,24 +71,15 @@ export default function VoterScannerModal({
           },
           (decodedText) => {
             if (handledRef.current) return;
-            const trimmed = decodedText.trim();
-            // Expected format: NV:<admission_number>:<login_password>
-            if (trimmed.startsWith("NV:")) {
-              const parts = trimmed.split(":");
-              if (parts.length >= 3) {
-                const admNo = parts[1].trim();
-                const pwd = parts[2].trim();
-                if (admNo && pwd) {
-                  handledRef.current = true;
-                  html5QrCode
-                    .stop()
-                    .catch(() => {})
-                    .finally(() => {
-                      onScanned(admNo, pwd);
-                    });
-                  return;
-                }
-              }
+            const parsed = parseVoterQrPayload(decodedText);
+            if (parsed) {
+              handledRef.current = true;
+              html5QrCode
+                .stop()
+                .catch(() => {})
+                .finally(() => {
+                  onScanned(parsed.admissionNumber, parsed.loginPassword);
+                });
             }
           },
           () => {
@@ -64,12 +88,12 @@ export default function VoterScannerModal({
         );
       } catch {
         setCamError(
-          "Could not access camera. Please allow camera permission or use manual login."
+          "Could not access camera. Please allow camera permission (HTTPS required) or use manual login."
         );
       }
     };
 
-    const timer = setTimeout(startScanner, 120);
+    const timer = setTimeout(startScanner, 150);
 
     return () => {
       clearTimeout(timer);

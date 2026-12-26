@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   Vote,
   Lock,
@@ -17,7 +18,11 @@ import {
 } from "lucide-react";
 import { Candidate, POSITIONS } from "@/lib/types";
 import { playNextBeep, playSubmitBeep, warmUpAudio } from "@/lib/evm-audio";
-import VoterScannerModal from "@/components/VoterScannerModal";
+
+const VoterScannerModal = dynamic(
+  () => import("@/components/VoterScannerModal"),
+  { ssr: false }
+);
 
 interface LoggedStudent {
   id: string;
@@ -50,44 +55,7 @@ export default function StudentVotingPortal() {
   const [submitting, setSubmitting] = useState(false);
   const [voteError, setVoteError] = useState("");
 
-  useEffect(() => {
-    fetch("/api/branding")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((b) => {
-        if (b) {
-          setCollegeName(b.collegeName || "Electra");
-          setCollegeLogo(b.collegeLogo || "");
-        }
-      })
-      .catch(() => {});
-
-    fetch("/api/student/login")
-      .then((res) => {
-        if (res.ok) return res.json();
-        throw new Error("no session");
-      })
-      .then((data) => {
-        if (data.student && !data.student.has_voted) {
-          setStudent(data.student);
-          setCandidates(data.candidates || []);
-          setStage("ballot");
-        }
-      })
-      .catch(() => {})
-      .finally(() => setCheckingSession(false));
-  }, []);
-
-  const currentPosition = POSITIONS[stepIndex];
-
-  const currentCandidates = useMemo(() => {
-    return candidates
-      .filter((c) => c.position === currentPosition)
-      .sort((a, b) => a.slot - b.slot);
-  }, [candidates, currentPosition]);
-
-  const selectedCandidateId = selections[currentPosition] || "";
-
-  const performLogin = async (admNo: string, pwd: string) => {
+  const performLogin = useCallback(async (admNo: string, pwd: string) => {
     warmUpAudio();
     setLoginError("");
     setLoggingIn(true);
@@ -116,20 +84,94 @@ export default function StudentVotingPortal() {
     } finally {
       setLoggingIn(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/branding")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b) => {
+        if (b) {
+          setCollegeName(b.collegeName || "Electra");
+          setCollegeLogo(b.collegeLogo || "");
+        }
+      })
+      .catch(() => {});
+
+    // Check if opened via scanning a NUSHA Voter ID QR code (?a=...&p=...)
+    const params = new URLSearchParams(window.location.search);
+    const qrAdm = params.get("a")?.trim() || "";
+    const qrPwd = params.get("p")?.trim() || "";
+    if (qrAdm && qrPwd) {
+      window.history.replaceState({}, "", "/");
+      fetch("/api/student/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          admission_number: qrAdm,
+          login_password: qrPwd,
+        }),
+      })
+        .then(async (res) => {
+          const data = await res.json();
+          if (res.ok) {
+            setStudent(data.student);
+            setCandidates(data.candidates || []);
+            setStepIndex(0);
+            setSelections({});
+            setVoteError("");
+            setStage("ballot");
+          } else {
+            setLoginError(data.error || "Invalid credentials.");
+          }
+        })
+        .catch(() => {
+          setLoginError("Network error. Please try again.");
+        })
+        .finally(() => setCheckingSession(false));
+      return;
+    }
+
+    fetch("/api/student/login")
+      .then((res) => {
+        if (res.ok) return res.json();
+        throw new Error("no session");
+      })
+      .then((data) => {
+        if (data.student && !data.student.has_voted) {
+          setStudent(data.student);
+          setCandidates(data.candidates || []);
+          setStage("ballot");
+        }
+      })
+      .catch(() => {})
+      .finally(() => setCheckingSession(false));
+  }, []);
+
+  const currentPosition = POSITIONS[stepIndex];
+
+  const currentCandidates = useMemo(() => {
+    return candidates
+      .filter((c) => c.position === currentPosition)
+      .sort((a, b) => a.slot - b.slot);
+  }, [candidates, currentPosition]);
+
+  const selectedCandidateId = selections[currentPosition] || "";
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     await performLogin(admissionNumber, loginPassword);
   };
 
-  const handleScannedVoterId = async (admNo: string, pwd: string) => {
-    setScannerOpen(false);
-    setAdmissionNumber(admNo);
-    setLoginPassword(pwd);
-    playNextBeep();
-    await performLogin(admNo, pwd);
-  };
+  const handleScannedVoterId = useCallback(
+    async (admNo: string, pwd: string) => {
+      setScannerOpen(false);
+      setAdmissionNumber(admNo);
+      setLoginPassword(pwd);
+      playNextBeep();
+      await performLogin(admNo, pwd);
+    },
+    [performLogin]
+  );
 
   const handleNextStep = () => {
     if (!selectedCandidateId) return;
