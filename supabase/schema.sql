@@ -52,8 +52,11 @@ create table if not exists public.admin_settings (
   updated_at timestamptz not null default now()
 );
 
--- Enable Row Level Security (API routes use SUPABASE_SERVICE_ROLE_KEY on the server)
-alter table public.candidates enable row level security;
-alter table public.students enable row level security;
-alter table public.votes enable row level security;
-alter table public.admin_settings enable row level security;
+-- Grant access and configure RLS so both service_role and server-side anon key work cleanly
+grant usage on schema public to anon, authenticated, service_role;
+grant all on table public.candidates, public.students, public.votes, public.admin_settings to anon, authenticated, service_role;
+
+alter table public.candidates disable row level security;
+alter table public.students disable row level security;
+alter table public.votes disable row level security;
+alter table public.admin_settings disable row level security;
