@@ -1,8 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStudentSession, STUDENT_COOKIE } from "@/lib/auth";
-import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
+import {
+  getSupabaseAdmin,
+  isSupabaseConfigured,
+  isVotingEnabled,
+} from "@/lib/supabase";
 
 export async function POST(req: NextRequest) {
+  const votingOpen = await isVotingEnabled();
+  if (!votingOpen) {
+    return NextResponse.json(
+      {
+        votingClosed: true,
+        error:
+          "Voting has been stopped by the Election Admin. Your vote was not recorded.",
+      },
+      { status: 403 }
+    );
+  }
+
   const session = await getStudentSession();
   if (!session) {
     return NextResponse.json(

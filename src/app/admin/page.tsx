@@ -17,6 +17,8 @@ import {
   Vote,
   ExternalLink,
   RefreshCw,
+  Power,
+  ShieldOff,
 } from "lucide-react";
 import AdminLoginCard from "@/components/admin/AdminLoginCard";
 import OverviewTab from "@/components/admin/OverviewTab";
@@ -68,6 +70,8 @@ export default function AdminPage() {
     collegeName: "Electra",
     collegeLogo: "",
   });
+  const [votingEnabled, setVotingEnabled] = useState(true);
+  const [togglingVoting, setTogglingVoting] = useState(false);
   const [dbError, setDbError] = useState("");
   const [loadingData, setLoadingData] = useState(false);
 
@@ -75,11 +79,17 @@ export default function AdminPage() {
     setLoadingData(true);
     setDbError("");
     try {
-      const [ovRes, stRes, brRes] = await Promise.all([
+      const [ovRes, stRes, brRes, vsRes] = await Promise.all([
         fetch("/api/admin/overview"),
         fetch("/api/admin/students"),
         fetch("/api/branding"),
+        fetch("/api/admin/voting-status"),
       ]);
+
+      if (vsRes.ok) {
+        const vsData = await vsRes.json();
+        setVotingEnabled(vsData.votingEnabled !== false);
+      }
 
       if (brRes.ok) {
         const brData = await brRes.json();
@@ -130,6 +140,24 @@ export default function AdminPage() {
   const handleLogout = async () => {
     await fetch("/api/admin/login", { method: "DELETE" });
     setAuthenticated(false);
+  };
+
+  const handleToggleVoting = async () => {
+    setTogglingVoting(true);
+    try {
+      const nextState = !votingEnabled;
+      const res = await fetch("/api/admin/voting-status", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ votingEnabled: nextState }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setVotingEnabled(Boolean(data.votingEnabled));
+      }
+    } finally {
+      setTogglingVoting(false);
+    }
   };
 
   if (!authChecked) {
@@ -332,8 +360,8 @@ export default function AdminPage() {
 
           {/* Main Content Area */}
           <main className="flex-1 min-w-0">
-            {/* Greeting Header */}
-            <div className="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            {/* Greeting Header + Voting Portal On/Off Control */}
+            <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1A1A1A] tracking-tight">
                   Good morning, Election Admin
@@ -343,13 +371,56 @@ export default function AdminPage() {
                   turnout.
                 </p>
               </div>
-              <Link
-                href="/"
-                className="sm:hidden inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-[#1A1A1A] text-white text-xs font-semibold"
-              >
-                Open Student Voting Portal
-                <ExternalLink className="w-3.5 h-3.5" />
-              </Link>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-bold border ${
+                    votingEnabled
+                      ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                      : "bg-red-50 border-red-200 text-red-700"
+                  }`}
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      votingEnabled
+                        ? "bg-emerald-500 animate-pulse"
+                        : "bg-red-500"
+                    }`}
+                  />
+                  {votingEnabled ? "Voting Portal: ON" : "Voting Portal: BLOCKED"}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={togglingVoting}
+                  onClick={handleToggleVoting}
+                  className={`px-5 py-2.5 rounded-full text-xs font-bold flex items-center gap-2 transition shadow-sm cursor-pointer disabled:opacity-60 ${
+                    votingEnabled
+                      ? "bg-red-600 hover:bg-red-700 text-white"
+                      : "bg-emerald-600 hover:bg-emerald-700 text-white"
+                  }`}
+                >
+                  {votingEnabled ? (
+                    <>
+                      <ShieldOff className="w-3.5 h-3.5" />
+                      {togglingVoting ? "Stopping..." : "Stop Voting (Turn Off)"}
+                    </>
+                  ) : (
+                    <>
+                      <Power className="w-3.5 h-3.5" />
+                      {togglingVoting ? "Starting..." : "Turn On Voting"}
+                    </>
+                  )}
+                </button>
+
+                <Link
+                  href="/"
+                  className="sm:hidden inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-[#1A1A1A] text-white text-xs font-semibold"
+                >
+                  Voting Portal
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </Link>
+              </div>
             </div>
 
             {dbError && (

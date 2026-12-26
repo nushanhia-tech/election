@@ -27,3 +27,19 @@ export function getSupabaseAdmin(): SupabaseClient {
     },
   });
 }
+
+export async function isVotingEnabled(): Promise<boolean> {
+  if (!isSupabaseConfigured()) return true;
+  try {
+    const supabase = getSupabaseAdmin();
+    const { data } = await supabase
+      .from("admin_settings")
+      .select("value")
+      .eq("key", "voting_enabled")
+      .maybeSingle();
+    if (!data) return true;
+    return data.value !== "false";
+  } catch {
+    return true;
+  }
+}

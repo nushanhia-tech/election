@@ -4,9 +4,25 @@ import {
   signPayload,
   STUDENT_COOKIE,
 } from "@/lib/auth";
-import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
+import {
+  getSupabaseAdmin,
+  isSupabaseConfigured,
+  isVotingEnabled,
+} from "@/lib/supabase";
 
 export async function GET() {
+  const votingOpen = await isVotingEnabled();
+  if (!votingOpen) {
+    return NextResponse.json(
+      {
+        authenticated: false,
+        votingClosed: true,
+        error: "Voting is currently stopped by the Election Admin.",
+      },
+      { status: 403 }
+    );
+  }
+
   const session = await getStudentSession();
   if (!session) {
     return NextResponse.json({ authenticated: false }, { status: 401 });
@@ -44,6 +60,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: "Supabase is not configured yet. Please contact the Election Admin." },
       { status: 503 }
+    );
+  }
+
+  const votingOpen = await isVotingEnabled();
+  if (!votingOpen) {
+    return NextResponse.json(
+      {
+        votingClosed: true,
+        error:
+          "Voting is currently stopped by the Election Admin. Please wait until voting is turned back on.",
+      },
+      { status: 403 }
     );
   }
 

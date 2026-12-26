@@ -15,6 +15,8 @@ import {
   Sparkles,
   RotateCcw,
   QrCode,
+  ShieldOff,
+  RefreshCw,
 } from "lucide-react";
 import { Candidate, POSITIONS } from "@/lib/types";
 import { playNextBeep, playSubmitBeep, warmUpAudio } from "@/lib/evm-audio";
@@ -32,7 +34,7 @@ interface LoggedStudent {
   has_voted: boolean;
 }
 
-type PortalStage = "login" | "ballot" | "thankyou";
+type PortalStage = "login" | "ballot" | "thankyou" | "closed";
 
 export default function StudentVotingPortal() {
   const [stage, setStage] = useState<PortalStage>("login");
@@ -69,6 +71,10 @@ export default function StudentVotingPortal() {
         }),
       });
       const data = await res.json();
+      if (data.votingClosed) {
+        setStage("closed");
+        return;
+      }
       if (!res.ok) {
         setLoginError(data.error || "Invalid credentials.");
       } else {
@@ -97,54 +103,74 @@ export default function StudentVotingPortal() {
       })
       .catch(() => {});
 
-    // Check if opened via scanning a NUSHA Voter ID QR code (?a=...&p=...)
-    const params = new URLSearchParams(window.location.search);
-    const qrAdm = params.get("a")?.trim() || "";
-    const qrPwd = params.get("p")?.trim() || "";
-    if (qrAdm && qrPwd) {
-      window.history.replaceState({}, "", "/");
-      fetch("/api/student/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          admission_number: qrAdm,
-          login_password: qrPwd,
-        }),
-      })
-        .then(async (res) => {
-          const data = await res.json();
-          if (res.ok) {
-            setStudent(data.student);
-            setCandidates(data.candidates || []);
-            setStepIndex(0);
-            setSelections({});
-            setVoteError("");
-            setStage("ballot");
-          } else {
-            setLoginError(data.error || "Invalid credentials.");
-          }
-        })
-        .catch(() => {
-          setLoginError("Network error. Please try again.");
-        })
-        .finally(() => setCheckingSession(false));
-      return;
-    }
-
-    fetch("/api/student/login")
-      .then((res) => {
-        if (res.ok) return res.json();
-        throw new Error("no session");
-      })
-      .then((data) => {
-        if (data.student && !data.student.has_voted) {
-          setStudent(data.student);
-          setCandidates(data.candidates || []);
-          setStage("ballot");
+    fetch("/api/admin/voting-status")
+      .then((r) => (r.ok ? r.json() : { votingEnabled: true }))
+      .then((vs) => {
+        if (vs && vs.votingEnabled === false) {
+          setStage("closed");
+          setCheckingSession(false);
+          return true;
         }
+        return false;
       })
-      .catch(() => {})
-      .finally(() => setCheckingSession(false));
+      .then((isClosed) => {
+        if (isClosed) return;
+
+        // Check if opened via scanning a NUSHA Voter ID QR code (?a=...&p=...)
+        const params = new URLSearchParams(window.location.search);
+        const qrAdm = params.get("a")?.trim() || "";
+        const qrPwd = params.get("p")?.trim() || "";
+        if (qrAdm && qrPwd) {
+          window.history.replaceState({}, "", "/");
+          fetch("/api/student/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              admission_number: qrAdm,
+              login_password: qrPwd,
+            }),
+          })
+            .then(async (res) => {
+              const data = await res.json();
+              if (data.votingClosed) {
+                setStage("closed");
+                return;
+              }
+              if (res.ok) {
+                setStudent(data.student);
+                setCandidates(data.candidates || []);
+                setStepIndex(0);
+                setSelections({});
+                setVoteError("");
+                setStage("ballot");
+              } else {
+                setLoginError(data.error || "Invalid credentials.");
+              }
+            })
+            .catch(() => {
+              setLoginError("Network error. Please try again.");
+            })
+            .finally(() => setCheckingSession(false));
+          return;
+        }
+
+        fetch("/api/student/login")
+          .then(async (res) => {
+            const data = await res.json();
+            if (data.votingClosed) {
+              setStage("closed");
+              return;
+            }
+            if (res.ok && data.student && !data.student.has_voted) {
+              setStudent(data.student);
+              setCandidates(data.candidates || []);
+              setStage("ballot");
+            }
+          })
+          .catch(() => {})
+          .finally(() => setCheckingSession(false));
+      })
+      .catch(() => setCheckingSession(false));
   }, []);
 
   const currentPosition = POSITIONS[stepIndex];
@@ -204,6 +230,10 @@ export default function StudentVotingPortal() {
         }),
       });
       const data = await res.json();
+      if (data.votingClosed) {
+        setStage("closed");
+        return;
+      }
       if (!res.ok) {
         setVoteError(data.error || "Failed to record vote.");
       } else {
@@ -284,6 +314,32 @@ export default function StudentVotingPortal() {
 
       {/* Main Centered Content */}
       <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
+        {/* STAGE 0: VOTING CLOSED BY ADMIN */}
+        {stage === "closed" && (
+          <div className="w-full max-w-md bento-card p-8 sm:p-10 text-center">
+            <div className="w-16 h-16 rounded-3xl bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-5">
+              <ShieldOff className="w-8 h-8" />
+            </div>
+
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1A1A1A] tracking-tight">
+              Voting Portal Closed
+            </h1>
+            <p className="text-sm text-[#6B7280] mt-2 leading-relaxed">
+              The Election Admin has currently stopped voting. Please wait until
+              the Election Admin turns the Voting Portal back on.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-7 w-full py-3.5 px-6 rounded-full bg-[#1A1A1A] text-white text-sm font-semibold flex items-center justify-center gap-2 hover:bg-[#2E2E2E] transition cursor-pointer"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Check Voting Status
+            </button>
+          </div>
+        )}
+
         {/* STAGE 1: VOTER LOGIN */}
         {stage === "login" && (
           <div className="w-full max-w-md bento-card p-7 sm:p-9">
