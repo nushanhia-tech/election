@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Html5Qrcode } from "html5-qrcode";
+import jsQR from "jsqr";
 import { X, Camera, QrCode, ImagePlus } from "lucide-react";
 
 interface VoterScannerModalProps {
@@ -52,99 +52,156 @@ export default function VoterScannerModal({
   onScanned,
 }: VoterScannerModalProps) {
   const [camError, setCamError] = useState("");
-  const scannerRef = useRef<Html5Qrcode | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const rafRef = useRef<number | null>(null);
   const handledRef = useRef(false);
+
+  const stopCamera = () => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
     handledRef.current = false;
+    let active = true;
 
-    const elementId = "nusha-voter-qr-reader";
-
-    const startScanner = async () => {
+    const startCamera = async () => {
       setCamError("");
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setCamError(
+          "Live camera is not supported here. Use 'Scan from Photo' below."
+        );
+        return;
+      }
+
       try {
-        const html5QrCode = new Html5Qrcode(elementId);
-        scannerRef.current = html5QrCode;
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+          },
+          audio: false,
+        });
 
-        const onSuccess = (decodedText: string) => {
-          if (handledRef.current) return;
-          const parsed = parseVoterQrPayload(decodedText);
-          if (parsed) {
-            handledRef.current = true;
-            html5QrCode
-              .stop()
-              .catch(() => {})
-              .finally(() => {
-                onScanned(parsed.admissionNumber, parsed.loginPassword);
-              });
-          }
-        };
-
-        // Pick back camera if available, otherwise fall back to any available camera
-        let cameraConfig: string | { facingMode: string } = {
-          facingMode: "environment",
-        };
-        try {
-          const devices = await Html5Qrcode.getCameras();
-          if (devices && devices.length > 0) {
-            const backCam = devices.find((d) =>
-              /back|rear|environment/i.test(d.label)
-            );
-            cameraConfig = backCam ? backCam.id : devices[0].id;
-          }
-        } catch {
-          // Fall back to facingMode: environment
+        if (!active) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
         }
 
-        await html5QrCode.start(
-          cameraConfig,
-          {
-            fps: 12,
-            qrbox: { width: 220, height: 220 },
-          },
-          onSuccess,
-          () => {
-            // Ignore frame-by-frame scan misses
+        streamRef.current = stream;
+        const video = videoRef.current;
+        if (!video) return;
+        video.srcObject = stream;
+        await video.play();
+
+        let lastScan = 0;
+        const tick = (now: number) => {
+          if (!active || handledRef.current) return;
+
+          if (
+            now - lastScan > 150 &&
+            video.readyState === video.HAVE_ENOUGH_DATA &&
+            video.videoWidth > 0
+          ) {
+            lastScan = now;
+            const canvas = canvasRef.current;
+            if (canvas) {
+              const w = Math.min(480, video.videoWidth);
+              const h = Math.round((video.videoHeight / video.videoWidth) * w);
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext("2d", {
+                willReadFrequently: true,
+              });
+              if (ctx) {
+                ctx.drawImage(video, 0, 0, w, h);
+                const imgData = ctx.getImageData(0, 0, w, h);
+                const code = jsQR(imgData.data, w, h, {
+                  inversionAttempts: "dontInvert",
+                });
+                if (code?.data) {
+                  const parsed = parseVoterQrPayload(code.data);
+                  if (parsed) {
+                    handledRef.current = true;
+                    stopCamera();
+                    onScanned(parsed.admissionNumber, parsed.loginPassword);
+                    return;
+                  }
+                }
+              }
+            }
           }
-        );
+
+          rafRef.current = requestAnimationFrame(tick);
+        };
+
+        rafRef.current = requestAnimationFrame(tick);
       } catch {
         setCamError(
-          "Could not start live camera. Allow camera permission or use 'Scan from Photo' below."
+          "Could not access camera. Allow camera permission or use 'Scan from Photo' below."
         );
       }
     };
 
-    const timer = setTimeout(startScanner, 150);
+    startCamera();
 
     return () => {
-      clearTimeout(timer);
-      if (scannerRef.current) {
-        scannerRef.current
-          .stop()
-          .then(() => scannerRef.current?.clear())
-          .catch(() => {});
-        scannerRef.current = null;
-      }
+      active = false;
+      stopCamera();
     };
   }, [open, onScanned]);
 
-  const handleScanFile = async (file?: File) => {
+  const handleScanFile = (file?: File) => {
     if (!file) return;
     setCamError("");
-    try {
-      const qr = new Html5Qrcode("nusha-voter-qr-file-tmp");
-      const decodedText = await qr.scanFile(file, false);
-      qr.clear();
-      const parsed = parseVoterQrPayload(decodedText);
-      if (parsed) {
-        onScanned(parsed.admissionNumber, parsed.loginPassword);
-      } else {
-        setCamError("QR code found, but it is not a valid NUSHA Voter ID.");
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const canvas = document.createElement("canvas");
+      const maxDim = 900;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const w = Math.round(img.width * scale);
+      const h = Math.round(img.height * scale);
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        setCamError("Could not read image.");
+        return;
       }
-    } catch {
-      setCamError("Could not detect a QR code in that image. Try again.");
-    }
+      ctx.drawImage(img, 0, 0, w, h);
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const code = jsQR(imgData.data, w, h, {
+        inversionAttempts: "attemptBoth",
+      });
+      if (code?.data) {
+        const parsed = parseVoterQrPayload(code.data);
+        if (parsed) {
+          stopCamera();
+          onScanned(parsed.admissionNumber, parsed.loginPassword);
+        } else {
+          setCamError("QR code found, but it is not a valid NUSHA Voter ID.");
+        }
+      } else {
+        setCamError("Could not detect a QR code in that image. Try again.");
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      setCamError("Could not load that image file.");
+    };
+    img.src = url;
   };
 
   if (!open) return null;
@@ -154,7 +211,10 @@ export default function VoterScannerModal({
       <div className="w-full max-w-md bento-card p-6 relative">
         <button
           type="button"
-          onClick={onClose}
+          onClick={() => {
+            stopCamera();
+            onClose();
+          }}
           className="w-9 h-9 rounded-full bg-[#F2F3F5] flex items-center justify-center text-[#6B7280] hover:text-[#1A1A1A] absolute right-4 top-4 cursor-pointer"
         >
           <X className="w-4 h-4" />
@@ -174,9 +234,20 @@ export default function VoterScannerModal({
           </div>
         </div>
 
-        <div className="rounded-2xl overflow-hidden bg-[#1A1A1A] border border-[#ECEEF2] min-h-[260px] flex items-center justify-center relative">
-          <div id="nusha-voter-qr-reader" className="w-full" />
-          <div id="nusha-voter-qr-file-tmp" className="hidden" />
+        <div className="rounded-2xl overflow-hidden bg-[#1A1A1A] border border-[#ECEEF2] aspect-[4/3] flex items-center justify-center relative">
+          <video
+            ref={videoRef}
+            playsInline
+            muted
+            className="w-full h-full object-cover"
+          />
+          <canvas ref={canvasRef} className="hidden" />
+          {/* Aiming guide */}
+          {!camError && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div className="w-44 h-44 rounded-2xl border-2 border-[#FF724C] shadow-[0_0_0_9999px_rgba(0,0,0,0.28)]" />
+            </div>
+          )}
           {camError && (
             <div className="absolute inset-0 bg-[#1A1A1A]/90 p-6 flex flex-col items-center justify-center text-center text-white">
               <Camera className="w-8 h-8 text-[#FF724C] mb-2" />
@@ -203,7 +274,10 @@ export default function VoterScannerModal({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              stopCamera();
+              onClose();
+            }}
             className="flex-1 py-2.5 px-4 rounded-full bg-[#F2F3F5] text-xs font-semibold text-[#1A1A1A] hover:bg-[#E5E7EB] transition cursor-pointer"
           >
             Manual Login
