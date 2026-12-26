@@ -12,9 +12,13 @@ import {
   FileDown,
   RotateCcw,
   KeyRound,
+  IdCard,
 } from "lucide-react";
 import { Student } from "@/lib/types";
-import { generateVoterListPdf } from "@/lib/pdf-generator";
+import {
+  generateVoterIdCardsPdf,
+  generateVoterListPdf,
+} from "@/lib/pdf-generator";
 
 interface StudentsTabProps {
   students: Student[];
@@ -343,36 +347,51 @@ export default function StudentsTab({
           </form>
         </div>
 
-        {/* Voter List PDF Generator Card */}
+        {/* Voter List & Voter ID PDF Generator Card */}
         <div className="lg:col-span-5 bento-card p-6 flex flex-col justify-between">
           <div>
             <h2 className="text-base font-bold text-[#1A1A1A] mb-1">
-              Voter List PDF Generator
+              Voter List &amp; Voter ID PDFs
             </h2>
             <p className="text-xs text-[#6B7280] mb-4">
-              Download A4-printable voter lists with Admission No., Name, Class,
-              Login Password, and an empty Signature column.
+              Download A4 Voter Lists (with Signature column) or printable Voter
+              ID Cards (10 cards per A4 page with Photo, Admission No. &amp;
+              Password).
             </p>
           </div>
 
-          <div className="space-y-3">
-            <button
-              type="button"
-              disabled={students.length === 0}
-              onClick={() => generateVoterListPdf(students, "All Students")}
-              className="w-full py-3 px-5 rounded-full coral-gradient text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-sm hover:opacity-95 transition disabled:opacity-50 cursor-pointer"
-            >
-              <Download className="w-4 h-4" />
-              Download All Students PDF ({students.length})
-            </button>
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={students.length === 0}
+                onClick={() => generateVoterListPdf(students, "All Students")}
+                className="py-2.5 px-4 rounded-full coral-gradient text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm hover:opacity-95 transition disabled:opacity-50 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Voter List ({students.length})
+              </button>
 
-            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={students.length === 0}
+                onClick={() =>
+                  generateVoterIdCardsPdf(students, "All Students")
+                }
+                className="py-2.5 px-4 rounded-full bg-[#1A1A1A] text-white text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-[#2E2E2E] transition disabled:opacity-50 cursor-pointer"
+              >
+                <IdCard className="w-3.5 h-3.5 text-[#FF724C]" />
+                Voter IDs (10/A4)
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
               <select
                 value={selectedClass}
                 onChange={(e) => setSelectedClass(e.target.value)}
-                className="flex-1 px-4 py-2.5 rounded-full bg-[#F5F6F8] border border-[#ECEEF2] text-xs font-semibold text-[#1A1A1A] focus:outline-none"
+                className="flex-1 min-w-[140px] px-4 py-2.5 rounded-full bg-[#F5F6F8] border border-[#ECEEF2] text-xs font-semibold text-[#1A1A1A] focus:outline-none"
               >
-                <option value="ALL">Select Class for PDF...</option>
+                <option value="ALL">Select Class...</option>
                 {classes.map((cls) => (
                   <option key={cls} value={cls}>
                     {cls}
@@ -385,10 +404,21 @@ export default function StudentsTab({
                 onClick={() =>
                   generateVoterListPdf(filtered, `Class ${selectedClass}`)
                 }
-                className="px-4 py-2.5 rounded-full bg-[#1A1A1A] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                className="px-3.5 py-2.5 rounded-full bg-[#F2F3F5] hover:bg-[#E5E7EB] text-[#1A1A1A] text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                Class PDF
+                List PDF
+              </button>
+              <button
+                type="button"
+                disabled={selectedClass === "ALL" || filtered.length === 0}
+                onClick={() =>
+                  generateVoterIdCardsPdf(filtered, `Class ${selectedClass}`)
+                }
+                className="px-3.5 py-2.5 rounded-full bg-[#1A1A1A] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+              >
+                <IdCard className="w-3.5 h-3.5 text-[#FF724C]" />
+                IDs PDF
               </button>
             </div>
           </div>

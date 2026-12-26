@@ -120,6 +120,151 @@ export function generateVoterListPdf(
 }
 
 /**
+ * Generates an A4 printable PDF of Voter ID cards arranged 10 per A4 page (2 columns × 5 rows).
+ * Each card displays a Photo frame, Name, Class, Admission Number, and 4-character Login Password.
+ */
+export function generateVoterIdCardsPdf(
+  students: Student[],
+  scopeLabel: string
+): void {
+  const doc = new jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: "a4",
+  });
+
+  const marginX = 10;
+  const marginY = 10;
+  const colGap = 6;
+  const rowGap = 4;
+  const cardW = (210 - marginX * 2 - colGap) / 2; // 92mm
+  const cardH = (297 - marginY * 2 - rowGap * 4) / 5; // 52.2mm
+  const cardsPerPage = 10;
+
+  students.forEach((student, index) => {
+    if (index > 0 && index % cardsPerPage === 0) {
+      doc.addPage();
+    }
+
+    const posOnPage = index % cardsPerPage;
+    const col = posOnPage % 2;
+    const row = Math.floor(posOnPage / 2);
+
+    const x = marginX + col * (cardW + colGap);
+    const y = marginY + row * (cardH + rowGap);
+
+    // Card outer shell
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(210, 214, 222);
+    doc.setLineWidth(0.35);
+    doc.roundedRect(x, y, cardW, cardH, 3, 3, "FD");
+
+    // Top dark charcoal header bar
+    doc.setFillColor(26, 26, 26);
+    doc.roundedRect(x, y, cardW, 10, 3, 3, "F");
+    doc.rect(x, y + 6, cardW, 4, "F");
+
+    // Coral-orange EV badge
+    doc.setFillColor(244, 78, 46);
+    doc.roundedRect(x + 2.5, y + 2, 6, 6, 1.5, 1.5, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(6.5);
+    doc.text("EV", x + 3.8, y + 6.1);
+
+    // Card Title
+    doc.setFontSize(7.5);
+    doc.text("COLLEGE VOTER ID", x + 10.5, y + 6.2);
+
+    // Class pill on right of header
+    const cleanClass = cleanPdfText(student.class_name).slice(0, 14);
+    doc.setFillColor(55, 55, 55);
+    doc.roundedRect(x + cardW - 24, y + 2.2, 21.5, 5.5, 2, 2, "F");
+    doc.setFontSize(6.5);
+    doc.text(cleanClass, x + cardW - 13.25, y + 5.9, { align: "center" });
+
+    // Photo frame on left
+    const photoX = x + 3.5;
+    const photoY = y + 13;
+    const photoW = 22;
+    const photoH = 26;
+    doc.setFillColor(245, 246, 248);
+    doc.setDrawColor(220, 224, 230);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(photoX, photoY, photoW, photoH, 2, 2, "FD");
+
+    // Vector silhouette placeholder inside Photo box
+    doc.setFillColor(200, 205, 214);
+    doc.circle(photoX + photoW / 2, photoY + 9.5, 3.8, "F");
+    doc.roundedRect(photoX + 4.5, photoY + 14.5, 13, 7, 3, 3, "F");
+    doc.setTextColor(135, 140, 150);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(5.5);
+    doc.text("PHOTO", photoX + photoW / 2, photoY + 24.3, {
+      align: "center",
+    });
+
+    // Student details on right
+    const infoX = x + 28.5;
+    const cleanName = cleanPdfText(student.name).slice(0, 26);
+    const cleanAdm = cleanPdfText(student.admission_number);
+
+    doc.setTextColor(107, 114, 128);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(6);
+    doc.text("VOTER NAME", infoX, y + 15.5);
+
+    doc.setTextColor(26, 26, 26);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.5);
+    doc.text(cleanName, infoX, y + 20);
+
+    // Admission Number box
+    doc.setFillColor(245, 246, 248);
+    doc.roundedRect(infoX, y + 22.5, 29, 11, 1.8, 1.8, "F");
+    doc.setTextColor(107, 114, 128);
+    doc.setFontSize(5.5);
+    doc.text("ADMISSION NO.", infoX + 2, y + 26);
+    doc.setTextColor(26, 26, 26);
+    doc.setFont("courier", "bold");
+    doc.setFontSize(8.5);
+    doc.text(cleanAdm.slice(0, 14), infoX + 2, y + 31.2);
+
+    // Login Password box (coral-orange accent)
+    doc.setFillColor(255, 241, 237);
+    doc.setDrawColor(244, 78, 46);
+    doc.setLineWidth(0.25);
+    doc.roundedRect(infoX + 31, y + 22.5, 29, 11, 1.8, 1.8, "FD");
+    doc.setTextColor(244, 78, 46);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(5.5);
+    doc.text("PASSWORD", infoX + 33, y + 26);
+    doc.setTextColor(26, 26, 26);
+    doc.setFont("courier", "bold");
+    doc.setFontSize(10);
+    doc.text(student.login_password, infoX + 33, y + 31.5);
+
+    // Bottom footer strip
+    doc.setDrawColor(236, 238, 242);
+    doc.line(x + 3.5, y + 42.5, x + cardW - 3.5, y + 42.5);
+    doc.setTextColor(120, 125, 135);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6);
+    doc.text(
+      "Use Admission No. & Password on the Student Voting Portal",
+      x + 3.5,
+      y + 46.8
+    );
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(244, 78, 46);
+    doc.text(`#${index + 1}`, x + cardW - 3.5, y + 46.8, { align: "right" });
+  });
+
+  const safeScope = scopeLabel.replace(/[^a-z0-9_-]/gi, "_").toLowerCase();
+  doc.save(`voter-id-cards-10-per-a4-${safeScope}.pdf`);
+}
+
+/**
  * Generates a complete A4 Election Report PDF containing KPIs, point-wise results,
  * vector bar charts in Coral-Orange & Charcoal, and full class-wise vote breakdown.
  */
