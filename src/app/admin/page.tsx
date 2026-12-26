@@ -253,6 +253,16 @@ export default function AdminPage() {
                 <div className="text-[10px] text-[#6B7280]">{adminUser}</div>
               </div>
             </div>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Logout"
+              className="lg:hidden px-3.5 py-2.5 rounded-full bg-white border border-[#ECEEF2] text-red-600 hover:bg-red-50 flex items-center gap-1.5 text-xs font-semibold transition cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Logout</span>
+            </button>
           </div>
         </header>
 
