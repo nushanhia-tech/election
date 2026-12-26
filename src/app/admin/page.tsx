@@ -25,6 +25,7 @@ import StudentsTab from "@/components/admin/StudentsTab";
 import ResultsReportsTab from "@/components/admin/ResultsReportsTab";
 import SettingsTab from "@/components/admin/SettingsTab";
 import { Candidate, ElectionOverview, Student } from "@/lib/types";
+import { PdfBranding } from "@/lib/pdf-generator";
 
 type AdminTab =
   | "overview"
@@ -63,6 +64,10 @@ export default function AdminPage() {
   const [overview, setOverview] = useState<ElectionOverview>(EMPTY_OVERVIEW);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
+  const [branding, setBranding] = useState<PdfBranding>({
+    collegeName: "Electra",
+    collegeLogo: "",
+  });
   const [dbError, setDbError] = useState("");
   const [loadingData, setLoadingData] = useState(false);
 
@@ -70,10 +75,19 @@ export default function AdminPage() {
     setLoadingData(true);
     setDbError("");
     try {
-      const [ovRes, stRes] = await Promise.all([
+      const [ovRes, stRes, brRes] = await Promise.all([
         fetch("/api/admin/overview"),
         fetch("/api/admin/students"),
+        fetch("/api/branding"),
       ]);
+
+      if (brRes.ok) {
+        const brData = await brRes.json();
+        setBranding({
+          collegeName: brData.collegeName || "Electra",
+          collegeLogo: brData.collegeLogo || "",
+        });
+      }
 
       if (ovRes.status === 503 || stRes.status === 503) {
         setDbError(
@@ -149,11 +163,22 @@ export default function AdminPage() {
         <header className="flex items-center justify-between gap-4 mb-6">
           {/* Brand Logo */}
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl coral-gradient flex items-center justify-center text-white shadow-sm">
-              <Vote className="w-5 h-5" />
-            </div>
+            {branding.collegeLogo ? (
+              <div className="w-10 h-10 rounded-2xl bg-white border border-[#ECEEF2] flex items-center justify-center overflow-hidden shadow-sm">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={branding.collegeLogo}
+                  alt={branding.collegeName || "College Logo"}
+                  className="w-full h-full object-contain p-1"
+                />
+              </div>
+            ) : (
+              <div className="w-10 h-10 rounded-2xl coral-gradient flex items-center justify-center text-white shadow-sm">
+                <Vote className="w-5 h-5" />
+              </div>
+            )}
             <span className="text-lg font-extrabold tracking-tight text-[#1A1A1A]">
-              Electra
+              {branding.collegeName || "Electra"}
             </span>
           </div>
 
@@ -343,6 +368,7 @@ export default function AdminPage() {
               <StudentsTab
                 students={students}
                 onRefresh={loadDashboardData}
+                branding={branding}
               />
             )}
 
@@ -363,7 +389,11 @@ export default function AdminPage() {
             )}
 
             {activeTab === "settings" && (
-              <SettingsTab onWiped={loadDashboardData} />
+              <SettingsTab
+                onWiped={loadDashboardData}
+                branding={branding}
+                onBrandingUpdated={setBranding}
+              />
             )}
           </main>
         </div>

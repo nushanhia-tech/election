@@ -9,15 +9,62 @@ import {
   CheckCircle2,
   KeyRound,
   Lock,
+  Building2,
+  Upload,
 } from "lucide-react";
+import { PdfBranding } from "@/lib/pdf-generator";
 
 interface SettingsTabProps {
   onWiped: () => void;
+  branding: PdfBranding;
+  onBrandingUpdated: (branding: PdfBranding) => void;
 }
 
 const CONFIRM_PHRASE = "DELETE ALL DATA";
 
-export default function SettingsTab({ onWiped }: SettingsTabProps) {
+async function compressLogoFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const size = 200;
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(String(reader.result));
+          return;
+        }
+        ctx.clearRect(0, 0, size, size);
+        const scale = Math.min(size / img.width, size / img.height);
+        const w = img.width * scale;
+        const h = img.height * scale;
+        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+        resolve(canvas.toDataURL("image/png"));
+      };
+      img.onerror = () => reject(new Error("Invalid logo image"));
+      img.src = String(reader.result);
+    };
+    reader.onerror = () => reject(new Error("Failed to read logo file"));
+    reader.readAsDataURL(file);
+  });
+}
+
+export default function SettingsTab({
+  onWiped,
+  branding,
+  onBrandingUpdated,
+}: SettingsTabProps) {
+  // College Logo & Branding state
+  const [collegeName, setCollegeName] = useState(
+    branding.collegeName || "Electra"
+  );
+  const [collegeLogo, setCollegeLogo] = useState(branding.collegeLogo || "");
+  const [savingBrand, setSavingBrand] = useState(false);
+  const [brandSuccess, setBrandSuccess] = useState("");
+  const [brandError, setBrandError] = useState("");
   // Change Admin Password state
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -35,6 +82,45 @@ export default function SettingsTab({ onWiped }: SettingsTabProps) {
 
   // Exact case-sensitive match required with zero spelling mistakes
   const isExactMatch = typedPhrase === CONFIRM_PHRASE;
+
+  const handleLogoUpload = async (file?: File) => {
+    if (!file) return;
+    setBrandError("");
+    try {
+      const dataUrl = await compressLogoFile(file);
+      setCollegeLogo(dataUrl);
+    } catch {
+      setBrandError("Could not process logo image.");
+    }
+  };
+
+  const handleSaveBranding = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingBrand(true);
+    setBrandError("");
+    setBrandSuccess("");
+    try {
+      const res = await fetch("/api/branding", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ collegeName, collegeLogo }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setBrandError(data.error || "Failed to save branding.");
+      } else {
+        setBrandSuccess("College logo and name saved across portal & IDs!");
+        onBrandingUpdated({
+          collegeName: data.collegeName,
+          collegeLogo: data.collegeLogo,
+        });
+      }
+    } catch {
+      setBrandError("Network error while saving branding.");
+    } finally {
+      setSavingBrand(false);
+    }
+  };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -107,6 +193,92 @@ export default function SettingsTab({ onWiped }: SettingsTabProps) {
 
   return (
     <div className="space-y-6 max-w-3xl">
+      {/* College Logo & Branding Bento Card */}
+      <div className="bento-card p-6 sm:p-8">
+        <div className="flex items-start gap-4 mb-6">
+          <div className="w-12 h-12 rounded-2xl bg-[#F5F6F8] flex items-center justify-center shrink-0 overflow-hidden border border-[#ECEEF2]">
+            {collegeLogo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={collegeLogo}
+                alt="College Logo"
+                className="w-full h-full object-contain p-1"
+              />
+            ) : (
+              <Building2 className="w-6 h-6 text-[#F44E2E]" />
+            )}
+          </div>
+          <div>
+            <h2 className="text-lg font-bold text-[#1A1A1A]">
+              College Logo &amp; Branding
+            </h2>
+            <p className="text-xs text-[#6B7280] mt-1">
+              Upload your College Logo to display on the Voting Portal, Admin
+              Portal, and printed NUSHA Voter ID cards.
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSaveBranding} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-[#4B5563] mb-1.5">
+              College / Institution Name
+            </label>
+            <input
+              type="text"
+              value={collegeName}
+              onChange={(e) => setCollegeName(e.target.value)}
+              placeholder="e.g. Nusha Arts & Science College"
+              className="w-full px-4 py-3 rounded-2xl bg-[#F5F6F8] border border-[#ECEEF2] text-sm font-medium text-[#1A1A1A] focus:outline-none focus:border-[#FF724C] focus:bg-white transition"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#F2F3F5] hover:bg-[#E5E7EB] text-xs font-semibold text-[#1A1A1A] transition cursor-pointer">
+              <Upload className="w-3.5 h-3.5 text-[#F44E2E]" />
+              Choose College Logo
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => handleLogoUpload(e.target.files?.[0])}
+              />
+            </label>
+
+            {collegeLogo && (
+              <button
+                type="button"
+                onClick={() => setCollegeLogo("")}
+                className="px-4 py-2.5 rounded-full bg-red-50 text-red-600 text-xs font-semibold hover:bg-red-100 transition cursor-pointer"
+              >
+                Remove Logo
+              </button>
+            )}
+          </div>
+
+          {brandError && (
+            <div className="p-3.5 rounded-2xl bg-red-50 border border-red-100 text-xs font-semibold text-red-600">
+              {brandError}
+            </div>
+          )}
+
+          {brandSuccess && (
+            <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4" />
+              {brandSuccess}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={savingBrand}
+            className="px-6 py-3 rounded-full bg-[#1A1A1A] text-white text-xs font-semibold hover:bg-[#2E2E2E] transition disabled:opacity-60 cursor-pointer"
+          >
+            {savingBrand ? "Saving..." : "Save College Branding"}
+          </button>
+        </form>
+      </div>
+
       {/* Change Admin Password Bento Card */}
       <div className="bento-card p-6 sm:p-8">
         <div className="flex items-start gap-4 mb-6">

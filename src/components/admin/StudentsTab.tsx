@@ -21,16 +21,19 @@ import { Student } from "@/lib/types";
 import {
   generateVoterIdCardsPdf,
   generateVoterListPdf,
+  PdfBranding,
 } from "@/lib/pdf-generator";
 
 interface StudentsTabProps {
   students: Student[];
   onRefresh: () => void;
+  branding?: PdfBranding;
 }
 
 export default function StudentsTab({
   students,
   onRefresh,
+  branding,
 }: StudentsTabProps) {
   const [search, setSearch] = useState("");
   const [selectedClass, setSelectedClass] = useState("ALL");
@@ -511,7 +514,7 @@ export default function StudentsTab({
                 type="button"
                 disabled={students.length === 0}
                 onClick={() =>
-                  generateVoterIdCardsPdf(students, "All Students")
+                  generateVoterIdCardsPdf(students, "All Students", branding)
                 }
                 className="py-2.5 px-4 rounded-full bg-[#1A1A1A] text-white text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-[#2E2E2E] transition disabled:opacity-50 cursor-pointer"
               >
@@ -548,7 +551,11 @@ export default function StudentsTab({
                 type="button"
                 disabled={selectedClass === "ALL" || filtered.length === 0}
                 onClick={() =>
-                  generateVoterIdCardsPdf(filtered, `Class ${selectedClass}`)
+                  generateVoterIdCardsPdf(
+                    filtered,
+                    `Class ${selectedClass}`,
+                    branding
+                  )
                 }
                 className="px-3.5 py-2.5 rounded-full bg-[#1A1A1A] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
               >

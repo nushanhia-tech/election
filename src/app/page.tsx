@@ -13,9 +13,11 @@ import {
   ShieldCheck,
   Sparkles,
   RotateCcw,
+  QrCode,
 } from "lucide-react";
 import { Candidate, POSITIONS } from "@/lib/types";
 import { playNextBeep, playSubmitBeep, warmUpAudio } from "@/lib/evm-audio";
+import VoterScannerModal from "@/components/VoterScannerModal";
 
 interface LoggedStudent {
   id: string;
@@ -36,6 +38,9 @@ export default function StudentVotingPortal() {
   const [loginPassword, setLoginPassword] = useState("");
   const [loginError, setLoginError] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [collegeName, setCollegeName] = useState("Electra");
+  const [collegeLogo, setCollegeLogo] = useState("");
 
   // Ballot state
   const [student, setStudent] = useState<LoggedStudent | null>(null);
@@ -46,6 +51,16 @@ export default function StudentVotingPortal() {
   const [voteError, setVoteError] = useState("");
 
   useEffect(() => {
+    fetch("/api/branding")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b) => {
+        if (b) {
+          setCollegeName(b.collegeName || "Electra");
+          setCollegeLogo(b.collegeLogo || "");
+        }
+      })
+      .catch(() => {});
+
     fetch("/api/student/login")
       .then((res) => {
         if (res.ok) return res.json();
@@ -72,8 +87,7 @@ export default function StudentVotingPortal() {
 
   const selectedCandidateId = selections[currentPosition] || "";
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const performLogin = async (admNo: string, pwd: string) => {
     warmUpAudio();
     setLoginError("");
     setLoggingIn(true);
@@ -82,8 +96,8 @@ export default function StudentVotingPortal() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          admission_number: admissionNumber,
-          login_password: loginPassword,
+          admission_number: admNo,
+          login_password: pwd,
         }),
       });
       const data = await res.json();
@@ -102,6 +116,19 @@ export default function StudentVotingPortal() {
     } finally {
       setLoggingIn(false);
     }
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await performLogin(admissionNumber, loginPassword);
+  };
+
+  const handleScannedVoterId = async (admNo: string, pwd: string) => {
+    setScannerOpen(false);
+    setAdmissionNumber(admNo);
+    setLoginPassword(pwd);
+    playNextBeep();
+    await performLogin(admNo, pwd);
   };
 
   const handleNextStep = () => {
@@ -173,12 +200,23 @@ export default function StudentVotingPortal() {
       {/* Top Bar */}
       <header className="max-w-5xl w-full mx-auto px-4 sm:px-6 pt-5 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl coral-gradient flex items-center justify-center text-white shadow-sm">
-            <Vote className="w-5 h-5" />
-          </div>
+          {collegeLogo ? (
+            <div className="w-10 h-10 rounded-2xl bg-white border border-[#ECEEF2] flex items-center justify-center overflow-hidden shadow-sm">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={collegeLogo}
+                alt={collegeName}
+                className="w-full h-full object-contain p-1"
+              />
+            </div>
+          ) : (
+            <div className="w-10 h-10 rounded-2xl coral-gradient flex items-center justify-center text-white shadow-sm">
+              <Vote className="w-5 h-5" />
+            </div>
+          )}
           <div>
             <span className="text-base sm:text-lg font-extrabold tracking-tight text-[#1A1A1A] block leading-tight">
-              Electra
+              {collegeName}
             </span>
             <span className="text-[11px] font-medium text-[#6B7280]">
               College Election Portal
@@ -216,11 +254,32 @@ export default function StudentVotingPortal() {
               Student Voter Login
             </h1>
             <p className="text-xs sm:text-sm text-[#6B7280] mt-1.5">
-              Enter your Admission Number and auto-generated Login Password to
-              cast your vote.
+              Scan your NUSHA Voter ID card or enter your Admission Number and
+              4-character Login Password to cast your vote.
             </p>
 
-            <form onSubmit={handleLogin} className="space-y-4 mt-6">
+            <button
+              type="button"
+              onClick={() => {
+                warmUpAudio();
+                setLoginError("");
+                setScannerOpen(true);
+              }}
+              className="mt-5 w-full py-3.5 px-6 rounded-full coral-gradient text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md shadow-[#F44E2E]/20 hover:opacity-95 transition cursor-pointer"
+            >
+              <QrCode className="w-4 h-4" />
+              Scan NUSHA Voter ID
+            </button>
+
+            <div className="flex items-center gap-3 my-5">
+              <div className="h-px flex-1 bg-[#ECEEF2]" />
+              <span className="text-[11px] font-semibold text-[#9CA3AF] uppercase">
+                Or Login Manually
+              </span>
+              <div className="h-px flex-1 bg-[#ECEEF2]" />
+            </div>
+
+            <form onSubmit={handleLogin} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-[#4B5563] mb-1.5">
                   Admission Number
@@ -481,6 +540,12 @@ export default function StudentVotingPortal() {
           </div>
         )}
       </main>
+
+      <VoterScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onScanned={handleScannedVoterId}
+      />
     </div>
   );
 }

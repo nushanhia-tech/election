@@ -2,7 +2,13 @@
 
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import QRCode from "qrcode";
 import { Candidate, ElectionOverview, Student } from "./types";
+
+export interface PdfBranding {
+  collegeName?: string;
+  collegeLogo?: string;
+}
 
 function cleanPdfText(val: string): string {
   return val
@@ -121,12 +127,14 @@ export function generateVoterListPdf(
 
 /**
  * Generates an A4 printable PDF of Voter ID cards arranged 10 per A4 page (2 columns × 5 rows).
- * Each card displays a Photo frame, Name, Class, Admission Number, and 4-character Login Password.
+ * Each card displays the College Logo (if set), Photo frame, Name, Class, Admission Number,
+ * 4-character Login Password, and a scannable Barcode/QR code for the Voting Portal scanner.
  */
-export function generateVoterIdCardsPdf(
+export async function generateVoterIdCardsPdf(
   students: Student[],
-  scopeLabel: string
-): void {
+  scopeLabel: string,
+  branding?: PdfBranding
+): Promise<void> {
   const doc = new jsPDF({
     orientation: "portrait",
     unit: "mm",
@@ -140,6 +148,17 @@ export function generateVoterIdCardsPdf(
   const cardW = (210 - marginX * 2 - colGap) / 2; // 92mm
   const cardH = (297 - marginY * 2 - rowGap * 4) / 5; // 52.2mm
   const cardsPerPage = 10;
+
+  // Pre-generate QR/Barcode data URLs for all students
+  const qrDataUrls = await Promise.all(
+    students.map((s) =>
+      QRCode.toDataURL(`NV:${s.admission_number}:${s.login_password}`, {
+        width: 140,
+        margin: 1,
+        color: { dark: "#1A1A1A", light: "#FFFFFF" },
+      }).catch(() => "")
+    )
+  );
 
   students.forEach((student, index) => {
     if (index > 0 && index % cardsPerPage === 0) {
@@ -164,15 +183,35 @@ export function generateVoterIdCardsPdf(
     doc.roundedRect(x, y, cardW, 10, 3, 3, "F");
     doc.rect(x, y + 6, cardW, 4, "F");
 
-    // Coral-orange EV badge
-    doc.setFillColor(244, 78, 46);
-    doc.roundedRect(x + 2.5, y + 2, 6, 6, 1.5, 1.5, "F");
-    doc.setTextColor(255, 255, 255);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(6.5);
-    doc.text("EV", x + 3.8, y + 6.1);
+    // College Logo or Coral-orange EV badge
+    if (branding?.collegeLogo && branding.collegeLogo.startsWith("data:image/")) {
+      try {
+        doc.setFillColor(255, 255, 255);
+        doc.roundedRect(x + 2.5, y + 1.8, 6.4, 6.4, 1.5, 1.5, "F");
+        doc.addImage(
+          branding.collegeLogo,
+          "PNG",
+          x + 2.7,
+          y + 2,
+          6,
+          6
+        );
+      } catch {
+        doc.setFillColor(244, 78, 46);
+        doc.roundedRect(x + 2.5, y + 2, 6, 6, 1.5, 1.5, "F");
+      }
+    } else {
+      doc.setFillColor(244, 78, 46);
+      doc.roundedRect(x + 2.5, y + 2, 6, 6, 1.5, 1.5, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(6.5);
+      doc.text("EV", x + 3.8, y + 6.1);
+    }
 
     // Card Title
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
     doc.setFontSize(7.5);
     doc.text("NUSHA VOTER ID", x + 10.5, y + 6.2);
 
@@ -185,9 +224,9 @@ export function generateVoterIdCardsPdf(
 
     // Photo frame on left
     const photoX = x + 3.5;
-    const photoY = y + 13;
-    const photoW = 22;
-    const photoH = 26;
+    const photoY = y + 12.5;
+    const photoW = 21;
+    const photoH = 25;
     doc.setFillColor(245, 246, 248);
     doc.setDrawColor(220, 224, 230);
     doc.setLineWidth(0.3);
@@ -204,82 +243,97 @@ export function generateVoterIdCardsPdf(
           photoH - 0.8
         );
       } catch {
-        // Fallback placeholder if image fails
         doc.setFillColor(200, 205, 214);
-        doc.circle(photoX + photoW / 2, photoY + 9.5, 3.8, "F");
-        doc.roundedRect(photoX + 4.5, photoY + 14.5, 13, 7, 3, 3, "F");
+        doc.circle(photoX + photoW / 2, photoY + 9, 3.6, "F");
+        doc.roundedRect(photoX + 4.5, photoY + 14, 12, 6.5, 3, 3, "F");
       }
     } else {
-      // Vector silhouette placeholder inside Photo box
       doc.setFillColor(200, 205, 214);
-      doc.circle(photoX + photoW / 2, photoY + 9.5, 3.8, "F");
-      doc.roundedRect(photoX + 4.5, photoY + 14.5, 13, 7, 3, 3, "F");
+      doc.circle(photoX + photoW / 2, photoY + 9, 3.6, "F");
+      doc.roundedRect(photoX + 4.5, photoY + 14, 12, 6.5, 3, 3, "F");
       doc.setTextColor(135, 140, 150);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(5.5);
-      doc.text("PHOTO", photoX + photoW / 2, photoY + 24.3, {
+      doc.text("PHOTO", photoX + photoW / 2, photoY + 23.3, {
         align: "center",
       });
     }
 
-    // Student details on right
-    const infoX = x + 28.5;
-    const cleanName = cleanPdfText(student.name).slice(0, 26);
+    // Student details in middle
+    const infoX = x + 27;
+    const cleanName = cleanPdfText(student.name).slice(0, 22);
     const cleanAdm = cleanPdfText(student.admission_number);
 
     doc.setTextColor(107, 114, 128);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(6);
-    doc.text("VOTER NAME", infoX, y + 15.5);
+    doc.setFontSize(5.5);
+    doc.text("VOTER NAME", infoX, y + 15);
 
     doc.setTextColor(26, 26, 26);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(9.5);
-    doc.text(cleanName, infoX, y + 20);
+    doc.setFontSize(8.5);
+    doc.text(cleanName, infoX, y + 19.2);
 
     // Admission Number box
     doc.setFillColor(245, 246, 248);
-    doc.roundedRect(infoX, y + 22.5, 29, 11, 1.8, 1.8, "F");
+    doc.roundedRect(infoX, y + 21.5, 21, 10.5, 1.5, 1.5, "F");
     doc.setTextColor(107, 114, 128);
-    doc.setFontSize(5.5);
-    doc.text("ADMISSION NO.", infoX + 2, y + 26);
+    doc.setFontSize(5);
+    doc.text("ADM. NO.", infoX + 1.5, y + 24.8);
     doc.setTextColor(26, 26, 26);
     doc.setFont("courier", "bold");
-    doc.setFontSize(8.5);
-    doc.text(cleanAdm.slice(0, 14), infoX + 2, y + 31.2);
+    doc.setFontSize(7.5);
+    doc.text(cleanAdm.slice(0, 11), infoX + 1.5, y + 29.8);
 
-    // Login Password box (coral-orange accent)
+    // Login Password box
     doc.setFillColor(255, 241, 237);
     doc.setDrawColor(244, 78, 46);
     doc.setLineWidth(0.25);
-    doc.roundedRect(infoX + 31, y + 22.5, 29, 11, 1.8, 1.8, "FD");
+    doc.roundedRect(infoX + 22.5, y + 21.5, 21, 10.5, 1.5, 1.5, "FD");
     doc.setTextColor(244, 78, 46);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(5.5);
-    doc.text("PASSWORD", infoX + 33, y + 26);
+    doc.setFontSize(5);
+    doc.text("PASSWORD", infoX + 24, y + 24.8);
     doc.setTextColor(26, 26, 26);
     doc.setFont("courier", "bold");
-    doc.setFontSize(10);
-    doc.text(student.login_password, infoX + 33, y + 31.5);
+    doc.setFontSize(8.5);
+    doc.text(student.login_password, infoX + 24, y + 29.8);
+
+    // Scannable QR / Barcode on right
+    const qrUrl = qrDataUrls[index];
+    if (qrUrl) {
+      const qrX = x + cardW - 19.5;
+      const qrY = y + 18.5;
+      doc.setFillColor(255, 255, 255);
+      doc.setDrawColor(225, 228, 234);
+      doc.roundedRect(qrX - 0.8, qrY - 0.8, 17.6, 17.6, 1.5, 1.5, "FD");
+      doc.addImage(qrUrl, "PNG", qrX, qrY, 16, 16);
+      doc.setTextColor(120, 125, 135);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(4.5);
+      doc.text("SCAN TO VOTE", qrX + 8, qrY + 19, { align: "center" });
+    }
 
     // Bottom footer strip
     doc.setDrawColor(236, 238, 242);
-    doc.line(x + 3.5, y + 42.5, x + cardW - 3.5, y + 42.5);
+    doc.line(x + 3.5, y + 41.5, x + cardW - 3.5, y + 41.5);
     doc.setTextColor(120, 125, 135);
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(6);
+    doc.setFontSize(5.8);
     doc.text(
-      "Use Admission No. & Password on the Student Voting Portal",
+      branding?.collegeName
+        ? `${cleanPdfText(branding.collegeName)} · Scan or enter ID to vote`
+        : "Scan QR or enter Admission No. & Password to vote",
       x + 3.5,
-      y + 46.8
+      y + 46.2
     );
     doc.setFont("helvetica", "bold");
     doc.setTextColor(244, 78, 46);
-    doc.text(`#${index + 1}`, x + cardW - 3.5, y + 46.8, { align: "right" });
+    doc.text(`#${index + 1}`, x + cardW - 3.5, y + 46.2, { align: "right" });
   });
 
   const safeScope = scopeLabel.replace(/[^a-z0-9_-]/gi, "_").toLowerCase();
-  doc.save(`voter-id-cards-10-per-a4-${safeScope}.pdf`);
+  doc.save(`nusha-voter-id-cards-10-per-a4-${safeScope}.pdf`);
 }
 
 /**
