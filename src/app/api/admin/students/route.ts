@@ -34,7 +34,25 @@ export async function GET() {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  const cleaned = (data || []).map((s) => ({
+  const rows = data || [];
+  const longPwdRows = rows.filter(
+    (s) => String(s.login_password || "").length !== 4
+  );
+
+  if (longPwdRows.length > 0) {
+    await Promise.all(
+      longPwdRows.map((s) => {
+        const newPwd = generateStudentPassword();
+        s.login_password = newPwd;
+        return supabase
+          .from("students")
+          .update({ login_password: newPwd })
+          .eq("id", s.id);
+      })
+    );
+  }
+
+  const cleaned = rows.map((s) => ({
     ...s,
     admission_number: cleanEnglishText(s.admission_number),
     name: cleanEnglishText(s.name),
