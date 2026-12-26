@@ -4,6 +4,15 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { Candidate, ElectionOverview, Student } from "./types";
 
+function cleanPdfText(val: string): string {
+  return val
+    .replace(/\u00C2(?=\s|$|\u00A0)/g, "")
+    .replace(/[\u00A0\u200B-\u200D\uFEFF]/g, " ")
+    .replace(/[^\x20-\x7E]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /**
  * Generates an A4 printable PDF voter list with Admission Number, Name, Class,
  * Login Password, and an empty Signature column for manual sign-off.
@@ -42,9 +51,9 @@ export function generateVoterListPdf(
 
   const rows = students.map((s, idx) => [
     String(idx + 1),
-    s.admission_number,
-    s.name,
-    s.class_name,
+    cleanPdfText(s.admission_number),
+    cleanPdfText(s.name),
+    cleanPdfText(s.class_name),
     s.login_password,
     "", // Empty signature column for manual sign-off
   ]);
@@ -131,6 +140,8 @@ export function generateElectionReportPdf(
   doc.roundedRect(18, 17, 14, 14, 3, 3, "F");
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
+  doc.setFontSize(11);
+  doc.text("EV", 22, 26);
   doc.setFontSize(14);
   doc.text("OFFICIAL COLLEGE ELECTION REPORT", 37, 22);
   doc.setFont("helvetica", "normal");

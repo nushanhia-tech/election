@@ -2,6 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { generateStudentPassword, getAdminSession } from "@/lib/auth";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 
+function cleanEnglishText(val: unknown): string {
+  return String(val ?? "")
+    .replace(/\u00C2(?=\s|$|\u00A0)/g, "")
+    .replace(/[\u00A0\u200B-\u200D\uFEFF]/g, " ")
+    .replace(/[^\x20-\x7E]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export async function GET() {
   const session = await getAdminSession();
   if (!session) {
@@ -25,7 +34,14 @@ export async function GET() {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ students: data || [] });
+  const cleaned = (data || []).map((s) => ({
+    ...s,
+    admission_number: cleanEnglishText(s.admission_number),
+    name: cleanEnglishText(s.name),
+    class_name: cleanEnglishText(s.class_name),
+  }));
+
+  return NextResponse.json({ students: cleaned });
 }
 
 export async function POST(req: NextRequest) {
@@ -50,9 +66,9 @@ export async function POST(req: NextRequest) {
 
     const normalized = rawRows
       .map((r) => ({
-        admission_number: String(r.admission_number || "").trim(),
-        name: String(r.name || "").trim(),
-        class_name: String(r.class_name || "").trim(),
+        admission_number: cleanEnglishText(r.admission_number),
+        name: cleanEnglishText(r.name),
+        class_name: cleanEnglishText(r.class_name),
       }))
       .filter((r) => r.admission_number && r.name && r.class_name);
 

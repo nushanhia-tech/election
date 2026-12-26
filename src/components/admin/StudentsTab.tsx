@@ -57,6 +57,15 @@ export default function StudentsTab({
     });
   }, [students, selectedClass, search]);
 
+  const cleanEnglishText = (val: unknown): string => {
+    return String(val ?? "")
+      .replace(/\u00C2(?=\s|$|\u00A0)/g, "")
+      .replace(/[\u00A0\u200B-\u200D\uFEFF]/g, " ")
+      .replace(/[^\x20-\x7E]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  };
+
   const handleBulkFile = async (file?: File) => {
     if (!file) return;
     setUploading(true);
@@ -64,7 +73,10 @@ export default function StudentsTab({
     setError("");
     try {
       const buffer = await file.arrayBuffer();
-      const workbook = XLSX.read(buffer, { type: "array" });
+      const isCsv = file.name.toLowerCase().endsWith(".csv");
+      const workbook = isCsv
+        ? XLSX.read(new TextDecoder("utf-8").decode(buffer), { type: "string" })
+        : XLSX.read(buffer, { type: "array", codepage: 65001 });
       const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(
         firstSheet,
@@ -76,7 +88,7 @@ export default function StudentsTab({
           const normalizedKeys: Record<string, string> = {};
           for (const [k, v] of Object.entries(row)) {
             normalizedKeys[k.trim().toLowerCase().replace(/[^a-z0-9]/g, "")] =
-              String(v || "").trim();
+              cleanEnglishText(v);
           }
           const admission_number =
             normalizedKeys["admissionnumber"] ||
