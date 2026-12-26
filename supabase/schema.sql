@@ -24,6 +24,7 @@ create table if not exists public.students (
   name text not null,
   class_name text not null,
   login_password text not null,
+  photo_url text not null default '',
   has_voted boolean not null default false,
   voted_at timestamptz,
   created_at timestamptz not null default now()

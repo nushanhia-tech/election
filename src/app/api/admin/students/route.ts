@@ -181,6 +181,59 @@ export async function PATCH(req: NextRequest) {
 
   try {
     const body = await req.json();
+
+    // Case 1: Bulk photo upload matched by Admission Number
+    if (Array.isArray(body.photos)) {
+      const photos = body.photos as {
+        admission_number: string;
+        photo_url: string;
+      }[];
+      const supabase = getSupabaseAdmin();
+
+      const { data: existingStudents, error: fetchErr } = await supabase
+        .from("students")
+        .select("id, admission_number");
+
+      if (fetchErr) {
+        return NextResponse.json({ error: fetchErr.message }, { status: 500 });
+      }
+
+      const admToId = new Map<string, string>();
+      for (const s of existingStudents || []) {
+        admToId.set(
+          cleanEnglishText(s.admission_number).toLowerCase(),
+          s.id as string
+        );
+      }
+
+      let matched = 0;
+      let unmatched = 0;
+      const updates: PromiseLike<unknown>[] = [];
+
+      for (const item of photos) {
+        const key = cleanEnglishText(item.admission_number).toLowerCase();
+        const studentId = admToId.get(key);
+        if (studentId && item.photo_url) {
+          matched += 1;
+          updates.push(
+            supabase
+              .from("students")
+              .update({ photo_url: item.photo_url })
+              .eq("id", studentId)
+          );
+        } else {
+          unmatched += 1;
+        }
+      }
+
+      if (updates.length > 0) {
+        await Promise.all(updates);
+      }
+
+      return NextResponse.json({ matched, unmatched });
+    }
+
+    // Case 2: Reset a Voted student back to Not Voted
     const studentId = String(body.studentId || "").trim();
     if (!studentId) {
       return NextResponse.json(

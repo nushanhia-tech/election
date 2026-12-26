@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import * as XLSX from "xlsx";
+import JSZip from "jszip";
 import {
   FileSpreadsheet,
   Search,
@@ -13,6 +14,8 @@ import {
   RotateCcw,
   KeyRound,
   IdCard,
+  ImagePlus,
+  User,
 } from "lucide-react";
 import { Student } from "@/lib/types";
 import {
@@ -37,6 +40,8 @@ export default function StudentsTab({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [resettingId, setResettingId] = useState<string | null>(null);
   const [regeneratingPwds, setRegeneratingPwds] = useState(false);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const [photoProgress, setPhotoProgress] = useState("");
 
   // Single student quick add
   const [admNo, setAdmNo] = useState("");
@@ -202,6 +207,119 @@ export default function StudentsTab({
     setTimeout(() => setCopiedId(null), 1500);
   };
 
+  const compressBlobToJpegDataUrl = (blob: Blob): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const canvas = document.createElement("canvas");
+        const targetW = 180;
+        const targetH = 216;
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("Canvas unavailable"));
+          return;
+        }
+        const scale = Math.max(targetW / img.width, targetH / img.height);
+        const drawW = img.width * scale;
+        const drawH = img.height * scale;
+        const dx = (targetW - drawW) / 2;
+        const dy = (targetH - drawH) / 2;
+        ctx.drawImage(img, dx, dy, drawW, drawH);
+        resolve(canvas.toDataURL("image/jpeg", 0.78));
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("Invalid image"));
+      };
+      img.src = url;
+    });
+  };
+
+  const handleZipPhotos = async (file?: File) => {
+    if (!file) return;
+    setUploadingPhotos(true);
+    setPhotoProgress("Reading ZIP archive...");
+    setFeedback("");
+    setError("");
+    try {
+      const zip = await JSZip.loadAsync(await file.arrayBuffer());
+      const entries = Object.values(zip.files).filter(
+        (entry) =>
+          !entry.dir &&
+          /\.(jpe?g|png|webp)$/i.test(entry.name) &&
+          !entry.name.startsWith("__MACOSX")
+      );
+
+      if (entries.length === 0) {
+        setError(
+          "No image files (.jpg, .png, .webp) found inside the ZIP file."
+        );
+        setUploadingPhotos(false);
+        setPhotoProgress("");
+        return;
+      }
+
+      const prepared: { admission_number: string; photo_url: string }[] = [];
+      for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        const baseName = entry.name.split("/").pop() || entry.name;
+        const admNo = cleanEnglishText(baseName.replace(/\.[^.]+$/, ""));
+        if (!admNo) continue;
+
+        setPhotoProgress(`Processing photo ${i + 1} of ${entries.length}...`);
+        try {
+          const blob = await entry.async("blob");
+          const dataUrl = await compressBlobToJpegDataUrl(blob);
+          prepared.push({ admission_number: admNo, photo_url: dataUrl });
+        } catch {
+          // Skip unreadable image file
+        }
+      }
+
+      // Upload in batches of 25
+      let totalMatched = 0;
+      let totalUnmatched = 0;
+      const batchSize = 25;
+      for (let i = 0; i < prepared.length; i += batchSize) {
+        const batch = prepared.slice(i, i + batchSize);
+        setPhotoProgress(
+          `Uploading ${Math.min(i + batchSize, prepared.length)} / ${prepared.length} photos...`
+        );
+        const res = await fetch("/api/admin/students", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ photos: batch }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to upload photo batch.");
+        }
+        totalMatched += data.matched || 0;
+        totalUnmatched += data.unmatched || 0;
+      }
+
+      setFeedback(
+        `Photo ZIP processed: ${totalMatched} student photos matched & saved${
+          totalUnmatched > 0 ? ` (${totalUnmatched} unmatched filenames)` : ""
+        }.`
+      );
+      onRefresh();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not extract or upload ZIP photos."
+      );
+    } finally {
+      setUploadingPhotos(false);
+      setPhotoProgress("");
+    }
+  };
+
   const handleRegeneratePasswords = async () => {
     setRegeneratingPwds(true);
     setFeedback("");
@@ -290,6 +408,23 @@ export default function StudentsTab({
                 disabled={uploading}
                 onChange={(e) => {
                   handleBulkFile(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+
+            <label className="px-5 py-3 rounded-full bg-[#F2F3F5] hover:bg-[#E5E7EB] text-[#1A1A1A] text-xs font-semibold flex items-center gap-2 transition cursor-pointer">
+              <ImagePlus className="w-4 h-4 text-[#F44E2E]" />
+              {uploadingPhotos
+                ? photoProgress || "Uploading Photos..."
+                : "Upload Photos (.zip)"}
+              <input
+                type="file"
+                accept=".zip"
+                className="hidden"
+                disabled={uploadingPhotos}
+                onChange={(e) => {
+                  handleZipPhotos(e.target.files?.[0]);
                   e.target.value = "";
                 }}
               />
@@ -507,7 +642,21 @@ export default function StudentsTab({
                       {s.admission_number}
                     </td>
                     <td className="py-3.5 px-3 font-semibold text-[#1A1A1A]">
-                      {s.name}
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-7 h-7 rounded-lg bg-[#F2F3F5] overflow-hidden flex items-center justify-center shrink-0">
+                          {s.photo_url ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={s.photo_url}
+                              alt={s.name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <User className="w-3.5 h-3.5 text-[#9CA3AF]" />
+                          )}
+                        </div>
+                        <span>{s.name}</span>
+                      </div>
                     </td>
                     <td className="py-3.5 px-3 text-[#6B7280] font-medium">
                       {s.class_name}

@@ -193,16 +193,34 @@ export function generateVoterIdCardsPdf(
     doc.setLineWidth(0.3);
     doc.roundedRect(photoX, photoY, photoW, photoH, 2, 2, "FD");
 
-    // Vector silhouette placeholder inside Photo box
-    doc.setFillColor(200, 205, 214);
-    doc.circle(photoX + photoW / 2, photoY + 9.5, 3.8, "F");
-    doc.roundedRect(photoX + 4.5, photoY + 14.5, 13, 7, 3, 3, "F");
-    doc.setTextColor(135, 140, 150);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(5.5);
-    doc.text("PHOTO", photoX + photoW / 2, photoY + 24.3, {
-      align: "center",
-    });
+    if (student.photo_url && student.photo_url.startsWith("data:image/")) {
+      try {
+        doc.addImage(
+          student.photo_url,
+          "JPEG",
+          photoX + 0.4,
+          photoY + 0.4,
+          photoW - 0.8,
+          photoH - 0.8
+        );
+      } catch {
+        // Fallback placeholder if image fails
+        doc.setFillColor(200, 205, 214);
+        doc.circle(photoX + photoW / 2, photoY + 9.5, 3.8, "F");
+        doc.roundedRect(photoX + 4.5, photoY + 14.5, 13, 7, 3, 3, "F");
+      }
+    } else {
+      // Vector silhouette placeholder inside Photo box
+      doc.setFillColor(200, 205, 214);
+      doc.circle(photoX + photoW / 2, photoY + 9.5, 3.8, "F");
+      doc.roundedRect(photoX + 4.5, photoY + 14.5, 13, 7, 3, 3, "F");
+      doc.setTextColor(135, 140, 150);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(5.5);
+      doc.text("PHOTO", photoX + photoW / 2, photoY + 24.3, {
+        align: "center",
+      });
+    }
 
     // Student details on right
     const infoX = x + 28.5;

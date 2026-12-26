@@ -20,6 +20,7 @@ export interface Student {
   name: string;
   class_name: string;
   login_password: string;
+  photo_url?: string;
   has_voted: boolean;
   voted_at: string | null;
   created_at?: string;
