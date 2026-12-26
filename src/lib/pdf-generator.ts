@@ -174,7 +174,7 @@ export function generateVoterIdCardsPdf(
 
     // Card Title
     doc.setFontSize(7.5);
-    doc.text("COLLEGE VOTER ID", x + 10.5, y + 6.2);
+    doc.text("NUSHA VOTER ID", x + 10.5, y + 6.2);
 
     // Class pill on right of header
     const cleanClass = cleanPdfText(student.class_name).slice(0, 14);
