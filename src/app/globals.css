@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+:root {
+  --canvas: #f5f6f8;
+  --card: #ffffff;
+  --border-hairline: #eceef2;
+  --charcoal: #1a1a1a;
+  --coral-start: #ff724c;
+  --coral-end: #f44e2e;
+}
+
+body {
+  background-color: var(--canvas);
+  color: var(--charcoal);
+}
+
+.bento-card {
+  background-color: #ffffff;
+  border: 1px solid #eceef2;
+  border-radius: 22px;
+  box-shadow: 0 4px 24px -6px rgba(26, 26, 26, 0.04);
+}
+
+.coral-gradient {
+  background: linear-gradient(135deg, #ff724c 0%, #f44e2e 100%);
+}
+
+.coral-striped {
+  background: repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.18),
+      rgba(255, 255, 255, 0.18) 4px,
+      transparent 4px,
+      transparent 8px
+    ),
+    linear-gradient(180deg, #ff724c 0%, #f44e2e 100%);
+}
+
+.track-striped {
+  background: repeating-linear-gradient(
+    -45deg,
+    #f2f3f5,
+    #f2f3f5 5px,
+    #e7e9ee 5px,
+    #e7e9ee 10px
+  );
+}
